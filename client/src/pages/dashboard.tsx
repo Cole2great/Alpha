@@ -20,23 +20,27 @@ export default function Dashboard() {
           {BALANCES.map((balance) => (
             <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
               <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-                <Card className="border-border/40 bg-card shadow-xl overflow-hidden relative group">
-                  <div className={`absolute top-0 right-0 p-3 opacity-10 transition-opacity group-hover:opacity-20 ${balance.color}`}>
+                <Card className="border-border/40 bg-card dark:bg-card shadow-xl overflow-hidden relative group light:bg-primary light:text-primary-foreground light:border-primary/20">
+                  {/* We use CSS classes to handle the light mode color shift as requested */}
+                  <div className="absolute inset-0 hidden light:block bg-gradient-to-br from-primary to-secondary opacity-100" />
+                  
+                  <div className={`absolute top-0 right-0 p-3 opacity-10 transition-opacity group-hover:opacity-20 dark:block ${balance.color} light:text-white light:opacity-20`}>
                     <balance.icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
                   </div>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                      <balance.icon className={`w-3.5 h-3.5 ${balance.color}`} />
+                  
+                  <CardHeader className="pb-2 relative z-10">
+                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground dark:text-muted-foreground light:text-white/80 flex items-center gap-2">
+                      <balance.icon className={`w-3.5 h-3.5 ${balance.color} light:text-white`} />
                       {balance.label}
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-display font-bold tracking-tight">
+                  <CardContent className="relative z-10">
+                    <div className="text-2xl font-display font-bold tracking-tight light:text-white">
                       ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </div>
-                    <div className={`text-xs mt-2 flex items-center font-medium ${balance.change >= 0 ? 'text-success' : 'text-destructive'}`}>
+                    <div className={`text-xs mt-2 flex items-center font-medium ${balance.change >= 0 ? 'text-success dark:text-success light:text-white' : 'text-destructive dark:text-destructive light:text-red-200'}`}>
                       {balance.change >= 0 ? '+' : ''}{balance.change}%
-                      <span className="text-muted-foreground ml-1 font-normal italic">last 24h</span>
+                      <span className="text-muted-foreground dark:text-muted-foreground ml-1 font-normal italic light:text-white/60">last 24h</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -156,6 +160,22 @@ export default function Dashboard() {
           </Card>
         </div>
       </div>
+      
+      <style dangerouslySetInnerHTML={{ __html: `
+        .light .light\\:bg-primary {
+          background-color: hsl(var(--primary)) !important;
+          border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+        .light .light\\:text-white {
+          color: white !important;
+        }
+        .light .light\\:text-white\\/80 {
+          color: rgba(255, 255, 255, 0.8) !important;
+        }
+        .light .light\\:text-white\\/60 {
+          color: rgba(255, 255, 255, 0.6) !important;
+        }
+      `}} />
     </div>
   );
 }
