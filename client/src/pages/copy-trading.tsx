@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Copy, Users, Shield, TrendingUp } from "lucide-react";
+import { Copy, Users, TrendingUp, Info } from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer } from "recharts";
 
 // Fake data generator for the chart
@@ -15,69 +15,74 @@ const generateChartData = (trend: number) => {
 
 export default function CopyTrading() {
   return (
-    <div className="container p-4 md:p-6 space-y-6 max-w-5xl mx-auto">
-      <div className="text-center space-y-2 mb-8">
-        <h1 className="text-3xl font-display font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-500">
+    <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
+      <div className="text-center space-y-4 mb-12">
+        <h1 className="text-4xl font-display font-bold text-gradient-blue">
           Copy Trading
         </h1>
-        <p className="text-muted-foreground max-w-lg mx-auto">
-          Automatically copy the trades of top performing investors. 
-          Passive income made simple.
+        <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
+          Connect with the world's best traders. Automatically mirror their portfolios and earn passive income with precision execution.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
         {COPY_TRADERS.map((trader) => (
-          <Card key={trader.id} className="overflow-hidden border-white/5 bg-card/50 hover:bg-card/80 transition-all hover:-translate-y-1 duration-300">
-            <div className="h-24 bg-gradient-to-r from-purple-500/10 to-blue-500/10 relative">
-               {/* Mini Chart Background */}
-               <div className="absolute inset-0 opacity-20">
-                 <ResponsiveContainer width="100%" height="100%">
-                   <AreaChart data={generateChartData(trader.return > 30 ? 5 : 2)}>
-                     <Area type="monotone" dataKey="value" stroke="currentColor" fill="currentColor" className="text-purple-500" />
-                   </AreaChart>
-                 </ResponsiveContainer>
-               </div>
+          <Card key={trader.id} className="relative overflow-hidden border-border/50 bg-card/40 hover:bg-card/60 transition-all duration-300 group">
+            {/* Background Chart Overlay */}
+            <div className="absolute inset-x-0 top-0 h-48 opacity-10 group-hover:opacity-20 transition-opacity">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={generateChartData(trader.return > 30 ? 5 : 2)}>
+                  <Area type="monotone" dataKey="value" stroke="var(--color-primary)" fill="var(--color-primary)" />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
             
-            <div className="px-6 relative">
-              <div className="absolute -top-10 left-6">
-                <Avatar className="w-20 h-20 border-4 border-card shadow-lg">
+            <div className="p-6 pt-12 flex flex-col items-center text-center relative z-10">
+              <div className="relative mb-6">
+                <Avatar className="w-24 h-24 border-4 border-background shadow-2xl ring-2 ring-primary/20">
                   <AvatarImage src={trader.avatar} />
-                  <AvatarFallback>{trader.name[0]}</AvatarFallback>
+                  <AvatarFallback className="text-xl font-bold">{trader.name[0]}</AvatarFallback>
                 </Avatar>
-              </div>
-              
-              <div className="mt-12 flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="font-bold text-lg">{trader.name}</h3>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Users className="w-3 h-3" /> {trader.copiers} copiers
-                  </div>
+                <div className="absolute -bottom-2 -right-2 bg-success text-white p-1.5 rounded-full shadow-lg">
+                  <TrendingUp className="w-4 h-4" />
                 </div>
+              </div>
+
+              <div className="space-y-1 mb-6">
+                <h3 className="font-bold text-2xl font-display tracking-tight">{trader.name}</h3>
+                <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground font-medium uppercase tracking-wider">
+                  <Users className="w-3 h-3 text-primary" /> {trader.copiers} Global Copiers
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 w-full mb-8">
+                <div className="bg-muted/40 backdrop-blur-sm p-4 rounded-2xl border border-white/5 shadow-inner">
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">Return (30d)</div>
+                  <div className="text-2xl font-display font-black text-success">+{trader.return}%</div>
+                </div>
+                <div className="bg-muted/40 backdrop-blur-sm p-4 rounded-2xl border border-white/5 shadow-inner">
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">Risk Index</div>
+                  <div className="text-2xl font-display font-black text-foreground">{trader.risk === 'High' ? '09' : trader.risk === 'Medium' ? '05' : '02'}</div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between w-full mb-8 px-2">
                 <Badge variant="outline" className={`
+                  px-3 py-1 text-[10px] uppercase font-bold tracking-tighter
                   ${trader.risk === 'High' ? 'text-destructive border-destructive/20 bg-destructive/5' : 
                     trader.risk === 'Medium' ? 'text-warning border-warning/20 bg-warning/5' : 
                     'text-success border-success/20 bg-success/5'}
                 `}>
-                  {trader.risk} Risk
+                  {trader.risk} VOLATILITY
                 </Badge>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="bg-muted/30 p-3 rounded-lg text-center">
-                  <div className="text-xs text-muted-foreground mb-1">Return (30d)</div>
-                  <div className="text-xl font-display font-bold text-success">+{trader.return}%</div>
-                </div>
-                <div className="bg-muted/30 p-3 rounded-lg text-center">
-                  <div className="text-xs text-muted-foreground mb-1">Win Rate</div>
-                  <div className="text-xl font-display font-bold">68%</div>
+                <div className="flex items-center gap-1 text-xs font-semibold text-primary">
+                  <Info className="w-3.5 h-3.5" />
+                  Performance Validated
                 </div>
               </div>
 
-              <Button className="w-full mb-6 bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-900/20">
-                <Copy className="w-4 h-4 mr-2" />
-                Copy {trader.name}
+              <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]">
+                Start Copying
               </Button>
             </div>
           </Card>

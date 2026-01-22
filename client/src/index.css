@@ -52,45 +52,47 @@
   --radius: 0.75rem;
 }
 
-/* Updated Colors based on Logo Cyan (#00E5FF) */
+/* Updated Colors based on requested Blue and Green gradients */
 :root {
   /* DARK MODE (Default) */
-  --background: 222 47% 6%; /* #0a0e1a */
+  --background: 222 47% 4%; 
   --foreground: 210 40% 98%;
 
-  --card: 222 47% 9%; 
+  --card: 222 47% 7%; 
   --card-foreground: 210 40% 98%;
 
-  --popover: 222 47% 9%;
+  --popover: 222 47% 7%;
   --popover-foreground: 210 40% 98%;
 
-  /* Brand Color: Cyan (#00E5FF) -> 186 100% 50% */
-  --primary: 186 100% 50%;
-  --primary-foreground: 222 47% 6%;
+  /* Primary Blue: #1F7AE0 -> 212 76% 50% */
+  --primary: 212 76% 50%;
+  --primary-foreground: 210 40% 98%;
 
-  --secondary: 217 33% 15%; 
+  /* Deep Blue for Secondary/Muted components */
+  --secondary: 212 80% 42%; /* #1565C0 */
   --secondary-foreground: 210 40% 98%;
 
-  --muted: 217 33% 15%;
+  --muted: 222 47% 12%;
   --muted-foreground: 215 20% 65%;
 
-  --accent: 186 100% 50%;
-  --accent-foreground: 222 47% 6%;
+  --accent: 206 100% 65%; /* #4FB3FF */
+  --accent-foreground: 222 47% 4%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --success: 142 71% 45%;
+  /* Greens for Success/Trade gradients */
+  --success: 169 71% 45%; /* #21C7A8 Teal */
   --warning: 48 96% 53%;
 
-  --border: 217 33% 18%;
-  --input: 217 33% 18%;
-  --ring: 186 100% 50%;
+  --border: 222 47% 15%;
+  --input: 222 47% 15%;
+  --ring: 212 76% 50%;
 
-  --chart-1: 186 100% 50%;
-  --chart-2: 210 100% 60%;
-  --chart-3: 260 100% 70%;
-  --chart-4: 340 100% 60%;
+  --chart-1: 212 76% 50%;
+  --chart-2: 169 71% 45%;
+  --chart-3: 172 68% 53%; /* #38D9C6 Aqua */
+  --chart-4: 172 73% 71%; /* #7FEBDD Soft Mint */
   --chart-5: 40 100% 60%;
 }
 
@@ -98,22 +100,22 @@
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;
 
-  --card: 0 0% 98%;
+  --card: 0 0% 99%;
   --card-foreground: 222 47% 11%;
 
   --popover: 0 0% 100%;
   --popover-foreground: 222 47% 11%;
 
-  --primary: 186 100% 45%; /* Slightly darker for contrast */
+  --primary: 212 76% 50%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222 47% 11%;
+  --secondary: 212 80% 42%;
+  --secondary-foreground: 0 0% 100%;
 
   --muted: 210 40% 96.1%;
   --muted-foreground: 215 16% 47%;
 
-  --accent: 210 40% 96.1%;
+  --accent: 206 100% 65%;
   --accent-foreground: 222 47% 11%;
 
   --destructive: 0 84.2% 60.2%;
@@ -121,7 +123,7 @@
 
   --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
-  --ring: 186 100% 45%;
+  --ring: 212 76% 50%;
 }
 
 @layer base {
@@ -130,21 +132,6 @@
   }
   body {
     @apply font-sans antialiased bg-background text-foreground overflow-x-hidden transition-colors duration-300;
-  }
-  
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted));
-    border-radius: 99px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground));
   }
 }
 
@@ -156,6 +143,18 @@
   @apply bg-card/80 backdrop-blur-md border border-white/5;
 }
 
-.gradient-text {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500;
+.gradient-blue {
+  @apply bg-gradient-to-r from-[#1F7AE0] to-[#1565C0];
+}
+
+.gradient-green {
+  @apply bg-gradient-to-r from-[#21C7A8] to-[#38D9C6];
+}
+
+.text-gradient-blue {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-[#1F7AE0] to-[#4FB3FF];
+}
+
+.text-gradient-green {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-[#21C7A8] to-[#7FEBDD];
 }

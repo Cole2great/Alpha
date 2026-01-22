@@ -22,13 +22,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-background/80 backdrop-blur-md border-b border-border/50">
-      <div className="container flex h-16 items-center justify-between px-4 md:px-6 mx-auto">
+      <div className="container flex h-20 items-center justify-between px-4 md:px-6 mx-auto">
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <img src="/logo.png" alt="AlphaTradeFX" className="h-11 w-auto" />
+            <img src="/logo.png" alt="AlphaTradeFX" className="h-[4.5rem] w-auto scale-180 transform origin-left" />
           </Link>
           
-          <nav className="hidden md:flex items-center gap-6 ml-8">
+          <nav className="hidden lg:flex items-center gap-6 ml-24">
             <Link href="/" className="text-sm font-medium hover:text-primary transition-colors">Dashboard</Link>
             <Link href="/markets" className="text-sm font-medium hover:text-primary transition-colors">Markets</Link>
             <Link href="/copy-trading" className="text-sm font-medium hover:text-primary transition-colors">Copy Trading</Link>
@@ -58,8 +58,8 @@ export function Header() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-                <Avatar className="h-9 w-9 border border-border/50">
+              <Button variant="ghost" className="relative h-10 w-10 rounded-full border border-border/50">
+                <Avatar className="h-full w-full">
                   <AvatarImage src={USER.avatar} alt={USER.name} />
                   <AvatarFallback>AT</AvatarFallback>
                 </Avatar>
