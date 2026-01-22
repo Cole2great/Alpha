@@ -52,31 +52,30 @@
   --radius: 0.75rem;
 }
 
-/* Dark Theme Default (Fintech Modern) */
+/* Updated Colors based on Logo Cyan (#00E5FF) */
 :root {
-  /* Deep Navy Backgrounds */
-  --background: 222 47% 11%; /* #0f172a - Slate 900 */
-  --foreground: 210 40% 98%; /* Slate 50 */
+  /* DARK MODE (Default) */
+  --background: 222 47% 6%; /* #0a0e1a */
+  --foreground: 210 40% 98%;
 
-  /* Cards - Slightly lighter */
-  --card: 222 47% 14%; 
+  --card: 222 47% 9%; 
   --card-foreground: 210 40% 98%;
 
-  --popover: 222 47% 14%;
+  --popover: 222 47% 9%;
   --popover-foreground: 210 40% 98%;
 
-  /* Brand Colors - Electric Cyan & Blue */
-  --primary: 190 100% 50%; /* Cyan */
-  --primary-foreground: 222 47% 11%;
+  /* Brand Color: Cyan (#00E5FF) -> 186 100% 50% */
+  --primary: 186 100% 50%;
+  --primary-foreground: 222 47% 6%;
 
-  --secondary: 217 33% 17%; /* Slate 800 */
+  --secondary: 217 33% 15%; 
   --secondary-foreground: 210 40% 98%;
 
-  --muted: 217 33% 17%;
+  --muted: 217 33% 15%;
   --muted-foreground: 215 20% 65%;
 
-  --accent: 199 89% 48%; /* Blue Accents */
-  --accent-foreground: 210 40% 98%;
+  --accent: 186 100% 50%;
+  --accent-foreground: 222 47% 6%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
@@ -84,29 +83,28 @@
   --success: 142 71% 45%;
   --warning: 48 96% 53%;
 
-  --border: 217 33% 20%;
-  --input: 217 33% 20%;
-  --ring: 190 100% 50%;
+  --border: 217 33% 18%;
+  --input: 217 33% 18%;
+  --ring: 186 100% 50%;
 
-  --chart-1: 190 100% 50%; /* Cyan */
-  --chart-2: 210 100% 60%; /* Blue */
-  --chart-3: 260 100% 70%; /* Purple */
-  --chart-4: 340 100% 60%; /* Pink */
-  --chart-5: 40 100% 60%; /* Orange */
+  --chart-1: 186 100% 50%;
+  --chart-2: 210 100% 60%;
+  --chart-3: 260 100% 70%;
+  --chart-4: 340 100% 60%;
+  --chart-5: 40 100% 60%;
 }
 
-/* Light Theme Override (Clean White/Gray) */
 .light {
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;
 
-  --card: 0 0% 100%;
+  --card: 0 0% 98%;
   --card-foreground: 222 47% 11%;
 
   --popover: 0 0% 100%;
   --popover-foreground: 222 47% 11%;
 
-  --primary: 210 100% 50%; /* Solid Blue for light mode */
+  --primary: 186 100% 45%; /* Slightly darker for contrast */
   --primary-foreground: 0 0% 100%;
 
   --secondary: 210 40% 96.1%;
@@ -123,7 +121,7 @@
 
   --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
-  --ring: 221.2 83.2% 53.3%;
+  --ring: 186 100% 45%;
 }
 
 @layer base {
@@ -131,10 +129,9 @@
     @apply border-border;
   }
   body {
-    @apply font-sans antialiased bg-background text-foreground overflow-x-hidden;
+    @apply font-sans antialiased bg-background text-foreground overflow-x-hidden transition-colors duration-300;
   }
   
-  /* Modern scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;

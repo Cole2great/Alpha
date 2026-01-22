@@ -1,10 +1,14 @@
-import { ArrowUpRight, ArrowDownRight, TrendingUp, TrendingDown, Wallet, Zap, Copy, Users, User, Shield } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, TrendingUp, TrendingDown, Wallet, Zap, Copy, Users, User, Shield, MessageCircle, Info, Clock, Bell } from "lucide-react";
 
 export const USER = {
   name: "Alex Trader",
   avatar: "https://i.pravatar.cc/150?img=11",
   kycStatus: "verified",
-  notifications: 3
+  notifications: [
+    { id: 1, title: "Deposit Successful", message: "Your deposit of 1000 USD has been credited.", time: "2h ago", read: false },
+    { id: 2, title: "New Trade Opened", message: "Buy order for EURUSD executed at 1.0845.", time: "5h ago", read: true },
+    { id: 3, title: "Verification Approved", message: "Your KYC documents have been verified.", time: "1d ago", read: true },
+  ]
 };
 
 export const BALANCES = [
@@ -68,6 +72,16 @@ export const COPY_TRADERS = [
   { id: 1, name: "ForexKing", avatar: "https://i.pravatar.cc/150?img=3", return: 45.2, copiers: 1250, risk: "Medium" },
   { id: 2, name: "CryptoWhale", avatar: "https://i.pravatar.cc/150?img=5", return: 128.5, copiers: 3400, risk: "High" },
   { id: 3, name: "SafeHaven", avatar: "https://i.pravatar.cc/150?img=8", return: 12.8, copiers: 850, risk: "Low" },
-  { id: 4, name: "EagleEye", avatar: "https://i.pravatar.cc/150?img=12", return: 33.4, copiers: 1100, risk: "Medium" },
-  { id: 5, name: "MomentumMaster", avatar: "https://i.pravatar.cc/150?img=15", return: 67.9, copiers: 2100, risk: "High" },
+];
+
+export const AI_BOTS = [
+  { id: 1, name: "AlphaBot Pro", description: "Advanced HFT strategy for major pairs", return: 89.4, accuracy: 92, risk: "Low" },
+  { id: 2, name: "Neural Scalper", description: "Neural network based scalping bot", return: 156.2, accuracy: 88, risk: "High" },
+  { id: 3, name: "Delta Hedger", description: "Market neutral crypto strategy", return: 42.5, accuracy: 95, risk: "Medium" },
+];
+
+export const TRADING_HISTORY = [
+  { id: 1, symbol: "EURUSD", side: "Buy", lot: 0.1, open: 1.0820, close: 1.0845, pnl: 25.0, status: "Closed", date: "2023-05-10" },
+  { id: 2, symbol: "BTCUSD", side: "Sell", lot: 0.05, open: 65200, close: 64250, pnl: 47.5, status: "Closed", date: "2023-05-09" },
+  { id: 3, symbol: "XAUUSD", side: "Buy", lot: 0.01, open: 2340, close: 2350, pnl: 10.0, status: "Closed", date: "2023-05-08" },
 ];

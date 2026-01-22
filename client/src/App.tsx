@@ -4,12 +4,17 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/layout/app-shell";
+import { ThemeProvider } from "next-themes";
 
 import Dashboard from "@/pages/dashboard";
 import Markets from "@/pages/markets";
 import Trade from "@/pages/trade";
 import CopyTrading from "@/pages/copy-trading";
+import AIBots from "@/pages/ai-bots";
 import WalletPage from "@/pages/wallet";
+import TradingHistory from "@/pages/trading-history";
+import Notifications from "@/pages/notifications";
+import Support from "@/pages/support";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -20,8 +25,11 @@ function Router() {
         <Route path="/markets" component={Markets} />
         <Route path="/trade/:symbol" component={Trade} />
         <Route path="/copy-trading" component={CopyTrading} />
+        <Route path="/ai-bots" component={AIBots} />
         <Route path="/wallet" component={WalletPage} />
-        <Route path="/ai-bots" component={CopyTrading} /> {/* Reusing CopyTrading for demo */}
+        <Route path="/trading-history" component={TradingHistory} />
+        <Route path="/notifications" component={Notifications} />
+        <Route path="/support" component={Support} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>
@@ -31,10 +39,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <ThemeProvider attribute="class" defaultTheme="dark">
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
