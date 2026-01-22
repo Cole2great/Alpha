@@ -2,8 +2,9 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AI_BOTS } from "@/lib/mock-data";
-import { Bot, Zap, TrendingUp, ChevronRight, Activity } from "lucide-react";
+import { Bot, TrendingUp, ChevronRight, Activity, Binary } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Link } from "wouter";
 
 export default function AIBots() {
   return (
@@ -36,16 +37,18 @@ export default function AIBots() {
               </div>
               <CardContent className="p-6 space-y-6">
                 <div className="flex items-start justify-between">
-                  <div className="p-3 rounded-2xl bg-primary/10 text-primary">
+                  <Link href={`/ai-bots/${bot.id}`} className="p-3 rounded-2xl bg-primary/10 text-primary cursor-pointer hover:scale-110 transition-transform">
                     <Bot className="w-6 h-6" />
-                  </div>
+                  </Link>
                   <Badge variant="outline" className="uppercase tracking-widest text-[10px]">
                     {bot.risk} Risk
                   </Badge>
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-xl font-bold font-display">{bot.name}</h3>
+                  <Link href={`/ai-bots/${bot.id}`}>
+                    <h3 className="text-xl font-bold font-display cursor-pointer hover:text-primary transition-colors">{bot.name}</h3>
+                  </Link>
                   <p className="text-sm text-muted-foreground line-clamp-2">
                     {bot.description}
                   </p>
@@ -67,9 +70,16 @@ export default function AIBots() {
                   </div>
                 </div>
 
-                <Button className="w-full bg-blue-500 hover:bg-blue-600 text-white transition-all h-12 shadow-[0_4px_12px_rgba(31,122,224,0.3)]">
-                  Activate Bot <ChevronRight className="w-4 h-4 ml-2" />
-                </Button>
+                <div className="flex gap-2">
+                  <Button className="flex-1 bg-blue-500 hover:bg-blue-600 text-white transition-all h-12 shadow-[0_4px_12px_rgba(31,122,224,0.3)] font-bold">
+                    Activate
+                  </Button>
+                  <Link href={`/ai-bots/${bot.id}`} className="flex-1">
+                    <Button variant="outline" className="w-full h-12 border-border/50 hover:bg-accent font-bold">
+                      View Stats
+                    </Button>
+                  </Link>
+                </div>
               </CardContent>
             </Card>
           </motion.div>

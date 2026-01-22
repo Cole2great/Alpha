@@ -3,8 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Copy, Users, TrendingUp, Info } from "lucide-react";
+import { Copy, Users, TrendingUp, Info, ChevronRight } from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer } from "recharts";
+import { Link } from "wouter";
 
 // Fake data generator for the chart
 const generateChartData = (trend: number) => {
@@ -38,7 +39,7 @@ export default function CopyTrading() {
             </div>
             
             <div className="p-6 pt-12 flex flex-col items-center text-center relative z-10">
-              <div className="relative mb-6">
+              <Link href={`/copy-trading/${trader.id}`} className="relative mb-6 cursor-pointer hover:scale-105 transition-transform">
                 <Avatar className="w-24 h-24 border-4 border-background shadow-2xl ring-2 ring-primary/20">
                   <AvatarImage src={trader.avatar} />
                   <AvatarFallback className="text-xl font-bold">{trader.name[0]}</AvatarFallback>
@@ -46,10 +47,12 @@ export default function CopyTrading() {
                 <div className="absolute -bottom-2 -right-2 bg-success text-white p-1.5 rounded-full shadow-lg">
                   <TrendingUp className="w-4 h-4" />
                 </div>
-              </div>
+              </Link>
 
               <div className="space-y-1 mb-6">
-                <h3 className="font-bold text-2xl font-display tracking-tight">{trader.name}</h3>
+                <Link href={`/copy-trading/${trader.id}`}>
+                  <h3 className="font-bold text-2xl font-display tracking-tight cursor-pointer hover:text-primary transition-colors">{trader.name}</h3>
+                </Link>
                 <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground font-medium uppercase tracking-wider">
                   <Users className="w-3 h-3 text-primary" /> {trader.copiers} Global Copiers
                 </div>
@@ -75,10 +78,9 @@ export default function CopyTrading() {
                 `}>
                   {trader.risk} VOLATILITY
                 </Badge>
-                <div className="flex items-center gap-1 text-xs font-semibold text-primary">
-                  <Info className="w-3.5 h-3.5" />
-                  Performance Validated
-                </div>
+                <Link href={`/copy-trading/${trader.id}`} className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer">
+                  View Stats <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
 
               <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]">

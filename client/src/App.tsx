@@ -10,7 +10,9 @@ import Dashboard from "@/pages/dashboard";
 import Markets from "@/pages/markets";
 import Trade from "@/pages/trade";
 import CopyTrading from "@/pages/copy-trading";
+import TraderDetail from "@/pages/trader-detail";
 import AIBots from "@/pages/ai-bots";
+import BotDetail from "@/pages/bot-detail";
 import WalletPage from "@/pages/wallet";
 import TradingHistory from "@/pages/trading-history";
 import Notifications from "@/pages/notifications";
@@ -25,7 +27,9 @@ function Router() {
         <Route path="/markets" component={Markets} />
         <Route path="/trade/:symbol" component={Trade} />
         <Route path="/copy-trading" component={CopyTrading} />
+        <Route path="/copy-trading/:id" component={TraderDetail} />
         <Route path="/ai-bots" component={AIBots} />
+        <Route path="/ai-bots/:id" component={BotDetail} />
         <Route path="/wallet" component={WalletPage} />
         <Route path="/trading-history" component={TradingHistory} />
         <Route path="/notifications" component={Notifications} />
