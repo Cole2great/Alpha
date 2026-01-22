@@ -76,9 +76,10 @@ export function Header() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <Link href="/account"><DropdownMenuItem><User className="mr-2 h-4 w-4" /><span>Profile</span></DropdownMenuItem></Link>
+              <Link href="/settings"><DropdownMenuItem><Settings className="mr-2 h-4 w-4" /><span>Settings</span></DropdownMenuItem></Link>
               <Link href="/trading-history"><DropdownMenuItem><History className="mr-2 h-4 w-4" /><span>Trading History</span></DropdownMenuItem></Link>
               <Link href="/support"><DropdownMenuItem><MessageSquare className="mr-2 h-4 w-4" /><span>Support Chat</span></DropdownMenuItem></Link>
-              <Link href="/account"><DropdownMenuItem><ShieldCheck className="mr-2 h-4 w-4" /><span>KYC Status</span></DropdownMenuItem></Link>
+              <Link href="/kyc"><DropdownMenuItem><ShieldCheck className="mr-2 h-4 w-4" /><span>KYC Status</span></DropdownMenuItem></Link>
               <DropdownMenuSeparator />
               <DropdownMenuItem className="text-destructive focus:text-destructive">
                 <LogOut className="mr-2 h-4 w-4" />

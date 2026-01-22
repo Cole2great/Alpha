@@ -17,6 +17,9 @@ import WalletPage from "@/pages/wallet";
 import TradingHistory from "@/pages/trading-history";
 import Notifications from "@/pages/notifications";
 import Support from "@/pages/support";
+import Account from "@/pages/account";
+import Settings from "@/pages/settings";
+import KYC from "@/pages/kyc";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -34,6 +37,9 @@ function Router() {
         <Route path="/trading-history" component={TradingHistory} />
         <Route path="/notifications" component={Notifications} />
         <Route path="/support" component={Support} />
+        <Route path="/account" component={Account} />
+        <Route path="/settings" component={Settings} />
+        <Route path="/kyc" component={KYC} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>
