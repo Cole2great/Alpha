@@ -1,0 +1,306 @@
+Replit Build Prompt — Broker Platform (No Liquidity Provider in the backend but on the front UI everything is presented as a real brokerage platform, but language and content and design, the platform name is AphaTradeFX, use modern UI/UX design from octafx.com
+
+Goal: Build a full-stack, production-feel broker web application that does not connect to a liquidity provider. Charts are visualization only (TradingView widget). All trade execution, PnL calculations, and balances are handled internally using market prices fetched from the Twelve Data API. UI/UX should be clean and simple — match Exness style (minimal, crisp, mobile-first PWA).THE TWELVEDATA.COM API KEY : ( e19dce5296c246fa89041a6e29587f4c )
+
+⸻
+
+High-level requirements
+	•	Frontend: React (create-react-app) or Next.js (recommended for SEO + PWA). Mobile-first, responsive, app-like behavior (PWA, add-to-home-screen).
+	•	Backend: Node.js + Express or Fastify. REST + WebSocket (for real-time PnL updates).
+	•	DB: PostgreSQL (preferred) or MongoDB. Provide schema & migration seeds.
+	•	Auth: JWT + refresh tokens. Password hashing (bcrypt). KYC states stored.
+	•	Charts: TradingView Chart Widget (embedded; chart-only, not used for trade execution).
+	•	Market prices / Execution reference: Twelve Data API (verify current price at order placement and while positions open).
+	•	Email service: Brevo (formerly Sendinblue) API for transactional emails.
+	•	Deployment: Replit-ready (start scripts, env vars). Include README with build + run steps.
+	•	Security: Admin panel accessible at /admin only (no links or buttons in UI). Protect with HTTP basic auth or separate admin login (username/password) and strong authorization checks.
+
+⸻
+
+Environment variables (required)
+	•	DATABASE_URL (Postgres)
+	•	JWT_SECRET
+	•	JWT_REFRESH_SECRET
+	•	TWELVEDATA_API_KEY
+	•	BREVO_API_KEY
+	•	ADMIN_USERNAME
+	•	ADMIN_PASSWORD
+	•	NODE_ENV
+	•	FRONTEND_URL (for CORS)
+	•	PWA_MANIFEST_* (optional config)
+
+⸻
+
+Core features (functional details)
+
+1) Trading engine (internal, no liquidity)
+	•	Account leverage: 1:1000 (set global constant; per-account override allowed in DB).
+	•	Trade flow:
+	1.	User chooses market & asset (forex, crypto, stocks, indices).
+	2.	Frontend requests current price from backend.
+	3.	Backend fetches current price from Twelve Data API (verify price snapshot).
+	4.	Backend validates lot size, margin requirements, and opens internal position in DB with entry price = verified current price.
+	5.	For open positions, backend repeatedly fetches price (or streams via WebSocket using periodic Twelve Data checks) and calculates live PNL; sends updates to client via WebSocket.
+	6.	On close: backend verifies final price (Twelve Data), computes realized PNL, updates user balances and trading history, logs transaction.
+	•	Supported trade params: side (buy/sell), instrument, lotSize (or units), entryPrice (server-verified), leverage, stopLoss (optional), takeProfit (optional).
+	•	No external execution: all fills are internal and immediate at verified price.
+
+2) Live PNL calculation (exact formulas & notes)
+
+Use instrument contract settings (contractSize) per symbol. Provide configurable instrument metadata in DB (e.g., contractSize, tickSize, pipValue).
+
+Generic formulas (server-side, numeric-safe):
+
+Let:
+	•	entry = verified entry price (decimal)
+	•	current = current price (decimal)
+	•	lot = lot size or units (decimal)
+	•	contractSize = instrument contract multiplier (e.g., 100,000 for standard forex lot) — configurable
+	•	leverage = 1000 (for 1:1000)
+	•	For long:
+	•	unrealizedPL = (current - entry) * lot * contractSize
+	•	For short:
+	•	unrealizedPL = (entry - current) * lot * contractSize
+	•	marginUsed = (entry * lot * contractSize) / leverage
+	•	Update displayed balances:
+	•	liveBalanceDisplayed = walletStartBalance + unrealizedPL + realizedPLFromClosed
+	•	On close:
+	•	realizedPL = same formula using exit price
+	•	Deduct/add realizedPL to Live Trading balance and persist transaction
+
+Important: contractSize per symbol must be defined and used by formula. Use high-precision decimal arithmetic (Big.js / decimal.js) to avoid floating point rounding errors.
+
+3) Price verification policy
+	•	Each trade request triggers a server-side call to Twelve Data to get the latest price. Use price + timestamp; reject if timestamp older than X seconds (configurable, e.g., 5s).
+	•	If price deviates beyond slippage threshold, reject or prompt user (configurable threshold).
+
+4) Copy Trading (admin-manual)
+	•	Copy trading does not auto-mirror: Admin manually creates trades for copy traders.
+	•	Admin flow:
+	•	Create copy trader (name, avatar, stats: win-rate, consistency, total copiers, risk level, profit share %, returns).
+	•	Admin enters trades for that trader: select symbol, buy/sell, amount, profit/loss flag, timestamp -> when added, system applies proportional PnL to every user who has an active copy request for that trader (see request flow below).
+	•	Copy request flow:
+	•	User clicks Copy Trader on UI, enters amount to allocate.
+	•	System ensures user’s Copy Trading balance >= requested amount.
+	•	Request is created and must be accepted/declined by admin (admin panel).
+	•	If accepted, user’s copy trading account is debited and linked; admin-manual trades posted to that trader produce PnL for their copiers proportionally.
+	•	Generate historical performance for 3 months, 6 months, 1 year based on admin seed data or generated trades (equity curve).
+
+5) AI Trading Bots
+	•	Same mechanics as Copy Trading but labeled AI Trading BOTs.
+	•	Admin adds bots and their trades manually; user subscribes / deposits into bot accounts and admin approves.
+
+6) Four user balances (separate ledgers)
+	•	walletBalance — general wallet (deposits/withdrawals).
+	•	liveTradingBalance — used for live trading.
+	•	copyTradingBalance — funds reserved for copy trading.
+	•	aiBotBalance — funds reserved for AI bots.
+	•	Allow internal transfers (wallet ⇄ live ⇄ copy ⇄ bot). Each transfer is a recorded transaction with audit trail.
+
+7) Deposits & withdrawals
+	•	For crypto: admin can update deposit address in admin panel (crypto deposit address management).
+	•	Deposit requests must be approved by admin (manual flow).
+	•	Withdrawal requests must be approved by admin.
+
+8) KYC & Compliance
+	•	KYC states: not_submitted, pending, approved, declined.
+	•	Admin can set compliance statuses on user accounts (Tax compliance, leverage breach, suspicious activity).
+	•	When admin applies compliance tag to an account, user receives notification and account card shows label.
+
+9) Notifications & Support
+	•	In-app notifications (bell icon). Admin can send notifications to individual users or groups.
+	•	Live chat: Admin can open live chat per user, exchange messages, and send files. Chat messages stored in DB.
+
+10) Email (Brevo)
+	•	Use Brevo API to send: signup, password reset, KYC result, deposit/withdrawal updates, copy request notifications, admin messages.
+
+⸻
+
+Admin panel (protected /admin)
+	•	Route: /admin (no UI link anywhere). Must require admin username & password. Additional 2FA optional.
+	•	Admin abilities:
+	•	Manage users (view, edit, KYC, block/unblock, compliance tags).
+	•	Approve/decline deposits & withdrawals.
+	•	Add Copy Traders (profile, stats) and generate performance history.
+	•	Add AI Trading Bots.
+	•	Add trades to copy trader accounts or AI bot accounts that will propagate to users who copied those traders/bots.
+	•	Accept/decline copy requests.
+	•	Manually add trades to individual user copy/bot accounts.
+	•	Adjust user balances and add platform bonuses (new requirement): admin selects user → selects account (wallet, live, copy, bot) → adds bonus title + amount → system creates bonus transaction and updates balance.
+	•	Manage crypto deposit wallet addresses.
+	•	Manage Brevo settings, email templates.
+	•	View logs, audits, and transaction histories.
+	•	Send platform notifications and messages to users.
+	•	Chat with users.
+
+⸻
+
+Page list & descriptions (every page — full sitemap)
+
+Public (landing)
+	1.	/ (Landing / Home) — marketing hero, value prop, CTA (signup). Clean Exness-like UI.
+	2.	/about — company info.
+	3.	/markets — overview of markets: forex, crypto, stocks, indices; sample charts (TradingView embed).
+	4.	/copy-trading — marketing page about copy traders & how it works; CTA to register.
+	5.	/ai-bots — marketing page for AI Trading BOTs.
+	6.	/accounts-leverage — table describing account types & leverage (1:1000), margin rules.
+	7.	/legal — terms & conditions, risk disclosure.
+	8.	/contact — contact form + support email link.
+
+Auth & common
+	9.	/signup — register form (email, password, name).
+	10.	/login — login.
+	11.	/forgot-password — reset flow (Brevo).
+
+User app (PWA) — after login
+	12.	/home (Dashboard) — shows four balance cards (Wallet, Live Trading, Copy Trading, AI Bot). Cards slide/switch. Vertical quick action buttons: Copy Trading, AI Trading BOT, Trade. Recent transactions. Recent open/closed trades.
+	13.	/markets (Markets view) — trading marketplace; list of instruments; search & filter by market type. Clicking an instrument opens trading page.
+	14.	/trade/:symbol (Trading page) — central TradingView chart widget centered. Above chart: market selector (Forex / Crypto / Stocks / Indices) + symbol selector. Below chart: trade panel (side, lot size, open/close, stop/limit, margin used). Open positions list with live PnL. Place order triggers Twelve Data verification & internal execution. WebSocket shows live PnL updates.
+	15.	/copy-trading (User copy trading page) — cards of available copy traders (summary stats). Click to view full page with detailed stats, equity curve, 5 auto-generated positive reviews, and Copy Trader button to request copy.
+	16.	/ai-bots (User bots page) — lists bots, same UI as copy traders.
+	17.	/trading-history — user trades across all 4 balances. Filters by account type, date range, instrument, realized/unrealized.
+	18.	/finance — deposit, withdrawal, internal transfer UI. Transaction history. Crypto deposit addresses shown. Deposit/withdrawal requests require admin approval.
+	19.	/account (Account Settings) — profile, KYC upload/submit, security settings, change password, API tokens (if any).
+	20.	/support — support center + live chat widget connected to admin.
+	21.	/notifications — list of platform notifications; read/unread.
+	22.	/admin (Admin panel) — protected admin area (separate UI).
+
+Admin panel internal pages (under /admin)
+	•	/admin/login — admin login (username/password). (Or HTTP basic auth).
+	•	/admin/dashboard — admin overview.
+	•	/admin/users — manage users, KYC, compliance tags, add bonuses.
+	•	/admin/deposits — approve/decline deposits.
+	•	/admin/withdrawals — approve/decline.
+	•	/admin/copy-traders — add/manage copy traders, generate history.
+	•	/admin/ai-bots — add/manage bots.
+	•	/admin/add-trade — add trade to copy-trader / bot / individual user (select user, select account, select symbol, side, amount, profit/loss toggle).
+	•	/admin/notifications — send platform emails/push/in-app messages.
+	•	/admin/settings — Brevo API, Twelve Data keys, crypto deposit addresses, platform settings.
+
+⸻
+
+Data model (core tables / collections)
+	•	users (id, name, email, passwordHash, kycStatus, createdAt, etc.)
+	•	balances (id, userId, type: wallet/live/copy/ai, balance, reserved)
+	•	transactions (id, userId, type: deposit/withdrawal/transfer/trade/bonus, amount, metadata, createdAt)
+	•	instruments (symbol, market, contractSize, tickSize, pipValue, decimalPlaces)
+	•	positions (id, userId, accountType, symbol, side, lot, entryPrice, entryTimestamp, leverage, unrealizedPL, status: open/closed)
+	•	trades (id, positionId, entryPrice, exitPrice, realizedPL, closedAt)
+	•	copy_traders (id, name, avatarUrl, stats object, createdAt)
+	•	copy_requests (id, userId, copyTraderId, amount, status: pending/accepted/declined)
+	•	bot_profiles (id, name, meta, stats)
+	•	admin_actions (audit log)
+	•	notifications (id, userId, title, body, read, channel)
+	•	chats & chat_messages (for live chat)
+	•	bonuses (id, adminId, userId, accountType, title, amount, createdAt)
+
+Include DB migrations + seed script to create:
+	•	one admin user
+	•	sample instruments
+	•	3 sample copy traders with generated 3/6/12 month history
+	•	sample users with balances
+
+⸻
+
+APIs (essential endpoints — design REST + WS)
+	•	POST /api/auth/signup, POST /api/auth/login, POST /api/auth/refresh
+	•	GET /api/instruments
+	•	GET /api/price/:symbol — server fetch from Twelve Data (returns price + timestamp)
+	•	POST /api/trade/open — open position: server verifies current price, creates position, updates margin and balance
+	•	POST /api/trade/close — close position: server verifies price, computes realized PnL
+	•	GET /api/positions — list user’s open positions (live PnL included)
+	•	GET /api/trading-history — closed trades
+	•	POST /api/transfer — internal transfer between balances
+	•	POST /api/deposit-request, POST /api/withdrawal-request — user requests
+	•	GET /api/admin/users — admin only
+	•	POST /api/admin/add-copy-trader, POST /api/admin/add-bot
+	•	POST /api/admin/create-copy-trader-trade — admin adds trade that will apply to copiers
+	•	POST /api/admin/add-bonus — admin adds bonus to user account
+	•	POST /api/support/message — chat messages
+	•	WebSocket namespace /ws/prices — subscribe to live PnL updates per position or per user
+
+⸻
+
+Frontend UI details & interactions
+	•	Trading page:
+	•	TradingView in center, responsive height.
+	•	Above: market and symbol selector, timeframe selector.
+	•	Below: trade panel with:
+	•	side toggle (Buy/Sell)
+	•	lot size input (with min/max)
+	•	margin used (auto-calc)
+	•	estimated PnL (live per WebSocket)
+	•	open/close button
+	•	Right panel: open positions list and order history with live PnL values.
+	•	Dashboard cards:
+	•	Cards rotate/slice to next card (carousel). Each shows balance and mini KPI.
+	•	Copy-trader card:
+	•	Name, win rate, 30d return, total copiers, small equity sparkline, Copy button.
+	•	Admin UI:
+	•	Clean tables, modals to add traders/bots/trades, action confirmations.
+	•	Mobile bottom nav: Home, Markets, Trading History, Finance, Account.
+
+UI must follow Exness simplicity: whitespace, clear typography, muted color palette, strong CTA color.
+
+⸻
+
+Real-time & reliability
+	•	Use WebSocket to push real-time PnL and position updates. Fallback to polling for users who cannot connect.
+	•	Use decimal arithmetic libraries (Big.js/decimal.js) on both server & client for financial precision.
+	•	Rate-limit Twelve Data calls: cache prices briefly (e.g., 1–2s) per symbol, but always perform server-side verification on trade open/close.
+
+⸻
+
+Testing & QA
+	•	Unit tests for PnL calculations (edge cases, shorts, long, zero-lot).
+	•	Integration tests for trade open/close flows.
+	•	Seed dev accounts + sample instruments and scripts to generate historical trades for copy traders and bots (for 3/6/12 month history).
+
+⸻
+
+Deliverables
+	•	Full repo: frontend/, backend/, migrations/, seed/, README.md.
+	•	README includes env vars, how to run locally, API docs, and how to run seeds.
+	•	Postman collection or OpenAPI spec for all endpoints.
+	•	PWA manifest + service worker for offline/add-to-home-screen behavior.
+	•	Admin credentials created via env or seed and documented (but require change).
+
+⸻
+
+UX/Design note
+	•	Design to match Exness: minimal, fast, high-contrast CTA, readable fonts, clear grid layout. Do not show “simulation” language in UI. The admin panel is accessible only via /admin and should be protected — no link in UI.
+
+⸻
+
+Example server pseudocode for open trade (pasteable)
+
+// POST /api/trade/open
+// payload: { symbol, side, lot, accountType }
+const priceResp = await fetchTwelveDataPrice(symbol);
+if (!recent(priceResp.timestamp)) throw new Error('Stale price');
+const entryPrice = priceResp.price;
+const instrument = await db.getInstrument(symbol);
+const margin = (entryPrice * lot * instrument.contractSize) / LEVERAGE;
+if (userBalance(accountType) < margin) throw new Error('Insufficient margin');
+
+const position = await db.createPosition({
+  userId, accountType, symbol, side, lot,
+  entryPrice, leverage: LEVERAGE,
+  contractSize: instrument.contractSize,
+  status: 'open'
+});
+// lock margin
+await db.debitBalance(userId, accountType, margin, `Margin for position ${position.id}`);
+
+// send position to user via WS
+ws.emitToUser(userId, 'position_opened', position);
+
+
+⸻
+
+Final instructions for Replit AI
+	•	Build this as a single repo with distinct frontend & backend directories.
+	•	Provide migrations & seeds.
+	•	Use environment variables (document them in README).
+	•	Provide a short deployment guide to Replit (run npm install and npm run dev or replit start scripts).
+	•	Create sample admin credentials in seed (documented in README) and ensure admin panel protected on /admin. Do not show admin access anywhere in the public UI.
