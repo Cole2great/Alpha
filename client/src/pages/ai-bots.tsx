@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AI_BOTS } from "@/lib/mock-data";
-import { Shield, Zap, TrendingUp, ChevronRight, Activity } from "lucide-react";
+import { Bot, Zap, TrendingUp, ChevronRight, Activity } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export default function AIBots() {
@@ -37,7 +37,7 @@ export default function AIBots() {
               <CardContent className="p-6 space-y-6">
                 <div className="flex items-start justify-between">
                   <div className="p-3 rounded-2xl bg-primary/10 text-primary">
-                    <Shield className="w-6 h-6" />
+                    <Bot className="w-6 h-6" />
                   </div>
                   <Badge variant="outline" className="uppercase tracking-widest text-[10px]">
                     {bot.risk} Risk
@@ -67,7 +67,7 @@ export default function AIBots() {
                   </div>
                 </div>
 
-                <Button className="w-full group-hover:bg-primary group-hover:text-primary-foreground transition-all h-12">
+                <Button className="w-full bg-blue-500 hover:bg-blue-600 text-white transition-all h-12 shadow-[0_4px_12px_rgba(31,122,224,0.3)]">
                   Activate Bot <ChevronRight className="w-4 h-4 ml-2" />
                 </Button>
               </CardContent>

@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { BALANCES, RECENT_TRANSACTIONS, TRADING_HISTORY } from "@/lib/mock-data";
-import { ArrowUpRight, Copy, Plus, TrendingUp, Zap, ArrowRight, Shield } from "lucide-react";
+import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Dashboard() {
@@ -54,7 +54,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 shadow-sm" asChild>
           <Link href="/trade/EURUSD">
-            <Zap className="w-6 h-6" />
+            <BarChart2 className="w-6 h-6" />
             <span className="text-xs font-bold uppercase tracking-wider">Quick Trade</span>
           </Link>
         </Button>
@@ -64,9 +64,9 @@ export default function Dashboard() {
             <span className="text-xs font-bold uppercase tracking-wider">Copy Trading</span>
           </Link>
         </Button>
-        <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 shadow-sm" asChild>
+        <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 shadow-sm" asChild>
           <Link href="/ai-bots">
-            <Shield className="w-6 h-6" />
+            <Bot className="w-6 h-6" />
             <span className="text-xs font-bold uppercase tracking-wider">AI Bots</span>
           </Link>
         </Button>
