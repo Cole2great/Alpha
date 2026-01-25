@@ -1,19 +1,29 @@
 import { motion } from "framer-motion";
+import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { BALANCES, RECENT_TRANSACTIONS, TRADING_HISTORY } from "@/lib/mock-data";
 import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot } from "lucide-react";
 import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      toast({
+        title: "Welcome back, Alex",
+        description: "Successfully logged in to AlphaTradeFX.",
+        duration: 3000,
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-display font-bold text-foreground tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground text-sm">Welcome back to AlphaTradeFX, Alex</p>
-      </div>
-
       {/* Balance Cards Carousel */}
       <Carousel className="w-full">
         <CarouselContent className="-ml-4">
