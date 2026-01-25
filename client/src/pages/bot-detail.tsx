@@ -3,7 +3,7 @@ import { AI_BOTS } from "@/lib/mock-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Bot, Zap, TrendingUp, Cpu, Lock, Activity, BarChart3, Binary, Star } from "lucide-react";
+import { ArrowLeft, Bot, Zap, TrendingUp, Cpu, Lock, Activity, BarChart3, Binary, Star, PlusCircle, Pause, History } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const botPerformance = [
@@ -16,9 +16,17 @@ const botPerformance = [
   { day: 'Sun', profit: 72 },
 ];
 
+const botTradeHistory = [
+  { id: 1, pair: "BTCUSDT", type: "Buy", profit: "+$42.50", time: "12m ago" },
+  { id: 2, pair: "ETHUSDT", type: "Sell", profit: "+$18.20", time: "45m ago" },
+  { id: 3, pair: "SOLUSDT", type: "Buy", profit: "+$12.10", time: "1h ago" },
+  { id: 4, pair: "BNBUSDT", type: "Sell", profit: "-$5.00", time: "3h ago" },
+];
+
 export default function BotDetail() {
   const { id } = useParams();
   const bot = AI_BOTS.find(b => b.id === Number(id)) || AI_BOTS[0];
+  const isActive = [1].includes(bot.id);
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-6xl mx-auto">
@@ -39,6 +47,7 @@ export default function BotDetail() {
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-display font-bold tracking-tight">{bot.name}</h1>
                 <Badge variant="outline" className="text-primary border-primary/30">AI Powered</Badge>
+                {isActive && <Badge variant="outline" className="border-success text-success bg-success/5 animate-pulse">Bot Active</Badge>}
               </div>
               <p className="text-muted-foreground max-w-xl">{bot.description}</p>
               <div className="flex flex-wrap gap-4 pt-2">
@@ -52,11 +61,42 @@ export default function BotDetail() {
             </div>
           </div>
 
+          {/* Active Bot Overview */}
+          {isActive && (
+            <Card className="border-success/20 bg-success/5 shadow-inner">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm uppercase tracking-widest text-success font-bold flex items-center gap-2">
+                  <Zap className="w-4 h-4" /> Performance Monitoring
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-4">
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Total Allocation</div>
+                  <div className="text-2xl font-bold font-display">$5,000.00</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Net Profit</div>
+                  <div className="text-2xl font-bold font-display text-success">+$182.45</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Daily Average</div>
+                  <div className="text-2xl font-bold font-display text-success">+0.85%</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Current Status</div>
+                  <div className="text-2xl font-bold font-display text-primary flex items-center gap-2">
+                    <Activity className="w-5 h-5 animate-pulse" /> Live
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Real-time Performance Chart */}
           <Card className="border-border/50 bg-card/30">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-lg font-display">Algorithm Yield</CardTitle>
+                <CardTitle className="text-lg font-display">{isActive ? "Investment Growth Chart" : "Algorithm Yield"}</CardTitle>
                 <p className="text-xs text-muted-foreground">Daily realized profit (USD)</p>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold text-success">
@@ -85,35 +125,42 @@ export default function BotDetail() {
             </CardContent>
           </Card>
 
-          {/* Tech Specs */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="bg-card/30 border-border/50 p-5 flex items-center gap-4">
-              <div className="p-3 rounded-xl bg-primary/10 text-primary"><Cpu className="w-6 h-6" /></div>
-              <div>
-                <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest">Processing</div>
-                <div className="text-lg font-bold">2.4ms Delay</div>
+          {/* Bot Trade History */}
+          <Card className="border-border/50 bg-card/30">
+            <CardHeader>
+              <CardTitle className="text-lg font-display flex items-center gap-2">
+                <Binary className="w-5 h-5 text-primary" /> Algorithm Execution Log
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {botTradeHistory.map((trade) => (
+                  <div key={trade.id} className="flex items-center justify-between p-4 rounded-xl bg-muted/20 border border-border/50">
+                    <div className="flex items-center gap-4">
+                      <div className={`p-2 rounded-lg font-bold text-xs ${trade.type === 'Buy' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
+                        {trade.type}
+                      </div>
+                      <div>
+                        <div className="font-bold">{trade.pair}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase">{trade.time}</div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className={`font-bold ${trade.profit.startsWith('+') ? 'text-success' : 'text-destructive'}`}>
+                        {trade.profit}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">Execution OK</div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </Card>
-            <Card className="bg-card/30 border-border/50 p-5 flex items-center gap-4">
-              <div className="p-3 rounded-xl bg-primary/10 text-primary"><Lock className="w-6 h-6" /></div>
-              <div>
-                <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest">Risk Mgmt</div>
-                <div className="text-lg font-bold">Hard Stop-Loss</div>
-              </div>
-            </Card>
-            <Card className="bg-card/30 border-border/50 p-5 flex items-center gap-4">
-              <div className="p-3 rounded-xl bg-primary/10 text-primary"><BarChart3 className="w-6 h-6" /></div>
-              <div>
-                <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest">Win Rate</div>
-                <div className="text-lg font-bold">{bot.accuracy}%</div>
-              </div>
-            </Card>
-          </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Action Panel */}
         <div className="space-y-6">
-          <Card className="border-success/20 bg-success/5 shadow-2xl overflow-hidden relative">
+          <Card className={`border-success/20 shadow-2xl overflow-hidden relative ${isActive ? 'bg-success/10' : 'bg-success/5'}`}>
             <div className="absolute top-0 right-0 p-4 opacity-10">
               <Zap className="w-32 h-32 -mr-8 -mt-8 rotate-12" />
             </div>
@@ -136,9 +183,20 @@ export default function BotDetail() {
                   <span className="font-bold">Free for Alpha Members</span>
                 </div>
               </div>
-              <Button className="w-full h-14 bg-[#21C7A8] hover:bg-[#1bb095] text-white font-bold text-lg rounded-xl shadow-lg shadow-success/20 transition-all hover:scale-[1.02]">
-                Activate Algorithm
-              </Button>
+              {isActive ? (
+                <div className="space-y-3">
+                  <Button className="w-full h-14 bg-success hover:bg-success/90 text-white font-bold text-lg rounded-xl shadow-lg shadow-success/20">
+                    <PlusCircle className="w-5 h-5 mr-2" /> Top Up Allocation
+                  </Button>
+                  <Button variant="outline" className="w-full h-12 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold rounded-xl">
+                    <Pause className="w-5 h-5 mr-2" /> Stop Algorithm
+                  </Button>
+                </div>
+              ) : (
+                <Button className="w-full h-14 bg-[#21C7A8] hover:bg-[#1bb095] text-white font-bold text-lg rounded-xl shadow-lg shadow-success/20 transition-all hover:scale-[1.02]">
+                  Activate Algorithm
+                </Button>
+              )}
             </CardContent>
           </Card>
 

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Users, TrendingUp, Clock, Shield, Star, BarChart3, Briefcase } from "lucide-react";
+import { ArrowLeft, Users, TrendingUp, Clock, Shield, BarChart3, Briefcase, PlusCircle, Pause, History } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const performanceData = [
@@ -17,9 +17,17 @@ const performanceData = [
   { month: 'Jul', equity: 2100 },
 ];
 
+const tradingHistory = [
+  { id: 1, pair: "EURUSD", type: "Buy", profit: "+$124.50", time: "2h ago" },
+  { id: 2, pair: "GBPUSD", type: "Sell", profit: "+$89.20", time: "5h ago" },
+  { id: 3, pair: "BTCUSD", type: "Buy", profit: "-$45.10", time: "1d ago" },
+  { id: 4, pair: "XAUUSD", type: "Buy", profit: "+$210.00", time: "2d ago" },
+];
+
 export default function TraderDetail() {
   const { id } = useParams();
   const trader = COPY_TRADERS.find(t => t.id === Number(id)) || COPY_TRADERS[0];
+  const isActive = [1, 2].includes(trader.id);
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-6xl mx-auto">
@@ -41,6 +49,7 @@ export default function TraderDetail() {
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-display font-bold">{trader.name}</h1>
                 <Badge variant="default" className="bg-success text-white border-none">Pro Trader</Badge>
+                {isActive && <Badge variant="outline" className="border-success text-success bg-success/5 animate-pulse">Active Investment</Badge>}
               </div>
               <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                 <div className="flex items-center gap-1.5"><Users className="w-4 h-4" /> {trader.copiers} Copiers</div>
@@ -50,10 +59,39 @@ export default function TraderDetail() {
             </div>
           </div>
 
+          {/* Active Investment Overview */}
+          {isActive && (
+            <Card className="border-primary/20 bg-primary/5 shadow-inner">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm uppercase tracking-widest text-primary font-bold flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4" /> My Investment Overview
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-4">
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Investment</div>
+                  <div className="text-2xl font-bold font-display">$2,500.00</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Total Profit</div>
+                  <div className="text-2xl font-bold font-display text-success">+$342.10</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">ROI (Total)</div>
+                  <div className="text-2xl font-bold font-display text-success">+13.6%</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">Days Active</div>
+                  <div className="text-2xl font-bold font-display">14 Days</div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Main Chart */}
           <Card className="border-border/50 bg-card/30">
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg font-display">Equity Curve</CardTitle>
+              <CardTitle className="text-lg font-display">{isActive ? "My Investment Growth" : "Trader Equity Curve"}</CardTitle>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm">1M</Button>
                 <Button variant="outline" size="sm">3M</Button>
@@ -82,30 +120,42 @@ export default function TraderDetail() {
             </CardContent>
           </Card>
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="bg-card/30 border-border/50 p-4">
-              <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest mb-1">Max Drawdown</div>
-              <div className="text-xl font-bold font-display text-destructive">12.4%</div>
-            </Card>
-            <Card className="bg-card/30 border-border/50 p-4">
-              <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest mb-1">Profit Factor</div>
-              <div className="text-xl font-bold font-display">1.85</div>
-            </Card>
-            <Card className="bg-card/30 border-border/50 p-4">
-              <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest mb-1">Avg Win</div>
-              <div className="text-xl font-bold font-display text-success">$245.00</div>
-            </Card>
-            <Card className="bg-card/30 border-border/50 p-4">
-              <div className="text-[10px] uppercase text-muted-foreground font-bold tracking-widest mb-1">Avg Loss</div>
-              <div className="text-xl font-bold font-display text-destructive">-$112.00</div>
-            </Card>
-          </div>
+          {/* Trading History */}
+          <Card className="border-border/50 bg-card/30">
+            <CardHeader>
+              <CardTitle className="text-lg font-display flex items-center gap-2">
+                <History className="w-5 h-5 text-primary" /> Recent Trading History
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {tradingHistory.map((trade) => (
+                  <div key={trade.id} className="flex items-center justify-between p-4 rounded-xl bg-muted/20 border border-border/50">
+                    <div className="flex items-center gap-4">
+                      <div className={`p-2 rounded-lg font-bold text-xs ${trade.type === 'Buy' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
+                        {trade.type}
+                      </div>
+                      <div>
+                        <div className="font-bold">{trade.pair}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase">{trade.time}</div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className={`font-bold ${trade.profit.startsWith('+') ? 'text-success' : 'text-destructive'}`}>
+                        {trade.profit}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">Realized</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Sidebar Actions */}
         <div className="space-y-6">
-          <Card className="border-primary/20 bg-primary/5 shadow-2xl sticky top-24">
+          <Card className={`border-primary/20 shadow-2xl sticky top-24 ${isActive ? 'bg-success/5' : 'bg-primary/5'}`}>
             <CardContent className="p-6 space-y-6">
               <div className="space-y-1">
                 <div className="text-sm text-muted-foreground">Total Profit Share</div>
@@ -125,9 +175,20 @@ export default function TraderDetail() {
                   <span className="font-bold">$500.00</span>
                 </div>
               </div>
-              <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-xl shadow-lg shadow-primary/20">
-                Copy This Trader
-              </Button>
+              {isActive ? (
+                <div className="space-y-3">
+                  <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-xl shadow-lg shadow-primary/20">
+                    <PlusCircle className="w-5 h-5 mr-2" /> Increase Allocation
+                  </Button>
+                  <Button variant="outline" className="w-full h-12 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold rounded-xl">
+                    <Pause className="w-5 h-5 mr-2" /> Stop Copying
+                  </Button>
+                </div>
+              ) : (
+                <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-xl shadow-lg shadow-primary/20">
+                  Copy This Trader
+                </Button>
+              )}
             </CardContent>
           </Card>
 
