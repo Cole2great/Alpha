@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Bell, User, LogOut, Settings, Sun, Moon, MessageSquare, ShieldCheck, History } from "lucide-react";
+import { Bell, User, LogOut, Settings, Sun, Moon, MessageSquare, ShieldCheck, History, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -76,6 +76,7 @@ export function Header() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <Link href="/account"><DropdownMenuItem><User className="mr-2 h-4 w-4" /><span>Profile</span></DropdownMenuItem></Link>
+              <Link href="/referral"><DropdownMenuItem><Share2 className="mr-2 h-4 w-4" /><span>Referral Program</span></DropdownMenuItem></Link>
               <Link href="/settings"><DropdownMenuItem><Settings className="mr-2 h-4 w-4" /><span>Settings</span></DropdownMenuItem></Link>
               <Link href="/trading-history"><DropdownMenuItem><History className="mr-2 h-4 w-4" /><span>Trading History</span></DropdownMenuItem></Link>
               <Link href="/support"><DropdownMenuItem><MessageSquare className="mr-2 h-4 w-4" /><span>Support Chat</span></DropdownMenuItem></Link>

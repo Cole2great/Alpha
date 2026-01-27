@@ -20,6 +20,7 @@ import Support from "@/pages/support";
 import Account from "@/pages/account";
 import Settings from "@/pages/settings";
 import KYC from "@/pages/kyc";
+import Referral from "@/pages/referral";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -40,6 +41,7 @@ function Router() {
         <Route path="/account" component={Account} />
         <Route path="/settings" component={Settings} />
         <Route path="/kyc" component={KYC} />
+        <Route path="/referral" component={Referral} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>
