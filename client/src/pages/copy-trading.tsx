@@ -139,9 +139,16 @@ export default function CopyTrading() {
                   </div>
                 </div>
 
-                <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]">
-                  Start Copying
-                </Button>
+                <div className="flex gap-2 w-full">
+                  <Button className="flex-1 h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]">
+                    Start Copying
+                  </Button>
+                  <Link href={`/copy-trading/${trader.id}`}>
+                    <Button variant="outline" className="h-14 px-4 border-border/50 hover:bg-accent font-bold rounded-2xl">
+                      View Stats
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </Card>
           ))}
