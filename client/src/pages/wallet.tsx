@@ -1,11 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  Wallet, 
   ArrowUpRight, 
   ArrowDownLeft, 
   RefreshCw, 
@@ -15,24 +14,41 @@ import {
   ChevronRight,
   AlertCircle,
   ExternalLink,
-  CheckCircle2,
-  Loader2
+  Loader2,
+  QrCode,
+  Copy,
+  Globe,
+  Upload,
+  CheckCircle2
 } from "lucide-react";
 import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 
 const CRYPTO_TOKENS = [
-  { symbol: "BTC", name: "Bitcoin", icon: "https://cryptologos.cc/logos/bitcoin-btc-logo.png" },
-  { symbol: "ETH", name: "Ethereum", icon: "https://cryptologos.cc/logos/ethereum-eth-logo.png" },
-  { symbol: "USDT", name: "Tether", icon: "https://cryptologos.cc/logos/tether-usdt-logo.png" },
-  { symbol: "BNB", name: "BNB", icon: "https://cryptologos.cc/logos/bnb-bnb-logo.png" },
-  { symbol: "SOL", name: "Solana", icon: "https://cryptologos.cc/logos/solana-sol-logo.png" },
+  { symbol: "BTC", name: "Bitcoin", icon: "https://cryptologos.cc/logos/bitcoin-btc-logo.png", address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh" },
+  { symbol: "ETH", name: "Ethereum", icon: "https://cryptologos.cc/logos/ethereum-eth-logo.png", address: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F" },
+  { symbol: "USDT", name: "Tether (TRC20)", icon: "https://cryptologos.cc/logos/tether-usdt-logo.png", address: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWWB" },
+  { symbol: "BNB", name: "BNB", icon: "https://cryptologos.cc/logos/bnb-bnb-logo.png", address: "bnb1grpf0955u0933vcxps776m92s59z066t6hk4a6" },
+  { symbol: "SOL", name: "Solana", icon: "https://cryptologos.cc/logos/solana-sol-logo.png", address: "HN7cABqLp46W1G1YvD" },
 ];
 
+const WITHDRAW_METHODS = [
+  { id: 'crypto', name: 'Cryptocurrency', icon: Bitcoin, color: 'text-orange-500' },
+  { id: 'paypal', name: 'PayPal.com', icon: Globe, color: 'text-blue-600' },
+  { id: 'bank', name: 'Online Bank', icon: Building2, color: 'text-primary' },
+  { id: 'wise', name: 'Wise.com', icon: RefreshCw, color: 'text-green-500' },
+  { id: 'skrill', name: 'Skrill.com', icon: Wallet, color: 'text-purple-600' },
+];
+
+const Wallet = () => <div />;
+
 export default function WalletPage() {
-  const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
+  const [selectedDepositMethod, setSelectedDepositMethod] = useState<string | null>(null);
+  const [selectedCrypto, setSelectedCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
+  const [selectedWithdrawMethod, setSelectedWithdrawMethod] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isDepositing, setIsDepositing] = useState(false);
   const { toast } = useToast();
 
   const handleCardPayment = () => {
@@ -47,6 +63,17 @@ export default function WalletPage() {
     }, 2000);
   };
 
+  const handleConfirmDeposit = () => {
+    setIsDepositing(true);
+    setTimeout(() => {
+      setIsDepositing(false);
+      toast({
+        title: "Deposit Initiated",
+        description: "Awaiting blockchain confirmation. This may take a few minutes.",
+      });
+    }, 1500);
+  };
+
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -56,7 +83,6 @@ export default function WalletPage() {
         </div>
       </div>
 
-      {/* Account Balances Section - Priority #1 */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {BALANCES.map((balance) => (
           <Card key={balance.id} className="border-border/50 bg-card/50 overflow-hidden relative group">
@@ -79,7 +105,6 @@ export default function WalletPage() {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
-        {/* Operations Center - Priority #2 */}
         <div className="lg:col-span-2 space-y-8">
           <Card className="border-border/50 bg-card/50">
             <CardHeader>
@@ -101,12 +126,12 @@ export default function WalletPage() {
                 </TabsList>
 
                 <TabsContent value="deposit" className="space-y-6">
-                  {!selectedMethod ? (
+                  {!selectedDepositMethod ? (
                     <div className="grid gap-4">
                       <Button 
                         variant="outline" 
                         className="h-20 justify-between px-6 border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-all group"
-                        onClick={() => setSelectedMethod('crypto')}
+                        onClick={() => setSelectedDepositMethod('crypto')}
                       >
                         <div className="flex items-center gap-4">
                           <div className="p-3 rounded-xl bg-primary/10 text-primary group-hover:scale-110 transition-transform">
@@ -123,7 +148,7 @@ export default function WalletPage() {
                       <Button 
                         variant="outline" 
                         className="h-20 justify-between px-6 border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-all group"
-                        onClick={() => setSelectedMethod('card')}
+                        onClick={() => setSelectedDepositMethod('card')}
                       >
                         <div className="flex items-center gap-4">
                           <div className="p-3 rounded-xl bg-primary/10 text-primary group-hover:scale-110 transition-transform">
@@ -154,22 +179,68 @@ export default function WalletPage() {
                         <Badge variant="secondary" className="text-[10px]">SOON</Badge>
                       </Button>
                     </div>
-                  ) : selectedMethod === 'crypto' ? (
+                  ) : selectedDepositMethod === 'crypto' ? (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
                       <div className="flex items-center justify-between">
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedMethod(null)}>← Back</Button>
-                        <h3 className="font-bold">Select Crypto Asset</h3>
+                        <Button variant="ghost" size="sm" onClick={() => { setSelectedDepositMethod(null); setSelectedCrypto(null); }}>← Back</Button>
+                        <h3 className="font-bold">{selectedCrypto ? `Deposit ${selectedCrypto.symbol}` : 'Select Crypto Asset'}</h3>
                       </div>
                       
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                        {CRYPTO_TOKENS.map((token) => (
-                          <div key={token.symbol} className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group">
-                            <img src={token.icon} alt={token.name} className="w-10 h-10 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-                            <div className="font-bold">{token.symbol}</div>
-                            <div className="text-[10px] text-muted-foreground uppercase">{token.name}</div>
+                      {!selectedCrypto ? (
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                          {CRYPTO_TOKENS.map((token) => (
+                            <div 
+                              key={token.symbol} 
+                              className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group"
+                              onClick={() => setSelectedCrypto(token)}
+                            >
+                              <img src={token.icon} alt={token.name} className="w-10 h-10 mx-auto mb-3 group-hover:scale-110 transition-transform" />
+                              <div className="font-bold">{token.symbol}</div>
+                              <div className="text-[10px] text-muted-foreground uppercase">{token.name}</div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-6">
+                          <div className="bg-muted/30 p-6 rounded-2xl border border-border/40 flex flex-col items-center justify-center space-y-6 text-center">
+                            <div className="bg-white p-3 rounded-2xl shadow-xl">
+                              <QrCode className="w-32 h-32 text-black" />
+                            </div>
+                            <div className="space-y-3 w-full max-w-sm">
+                              <Label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{selectedCrypto.name} Address</Label>
+                              <div className="flex gap-2">
+                                <Input value={selectedCrypto.address} readOnly className="font-mono text-sm h-12 bg-background border-border/40 text-center" />
+                                <Button size="icon" variant="outline" className="h-12 w-12 border-border/40 hover:bg-primary hover:text-primary-foreground transition-colors" onClick={() => {
+                                  navigator.clipboard.writeText(selectedCrypto.address);
+                                  toast({ title: "Address Copied" });
+                                }}>
+                                  <Copy className="w-5 h-5" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-full">
+                              <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+                              Awaiting blockchain confirmation...
+                            </div>
                           </div>
-                        ))}
-                      </div>
+
+                          <div className="space-y-4">
+                            <div className="space-y-2">
+                              <Label>Transaction Hash (TXID) or Screenshot</Label>
+                              <div className="flex gap-2">
+                                <Input placeholder="Paste your transaction ID here" className="h-12 border-border/40" />
+                                <Button variant="outline" size="icon" className="h-12 w-12 shrink-0">
+                                  <Upload className="w-5 h-5" />
+                                </Button>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground italic">Provide proof of payment for faster verification.</p>
+                            </div>
+                            <Button className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" onClick={handleConfirmDeposit} disabled={isDepositing}>
+                              {isDepositing ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Verifying...</> : "I have made the payment"}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="pt-6 border-t border-border/50">
                         <div className="bg-primary/5 p-6 rounded-2xl border border-primary/10 flex flex-col md:flex-row items-center justify-between gap-4">
@@ -189,7 +260,7 @@ export default function WalletPage() {
                   ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
                       <div className="flex items-center justify-between">
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedMethod(null)}>← Back</Button>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedDepositMethod(null)}>← Back</Button>
                         <h3 className="font-bold">Card Payment</h3>
                       </div>
 
@@ -224,24 +295,67 @@ export default function WalletPage() {
                 </TabsContent>
 
                 <TabsContent value="withdraw" className="space-y-6">
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Withdraw From</Label>
-                      <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-                        <option>Main Wallet ($24,500.00)</option>
-                        <option>Live Trading Account ($5,200.00)</option>
-                      </select>
+                  {!selectedWithdrawMethod ? (
+                    <div className="grid gap-3">
+                      <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2">Select Withdrawal Method</h3>
+                      {WITHDRAW_METHODS.map((method) => (
+                        <Button 
+                          key={method.id}
+                          variant="outline"
+                          className="h-16 justify-between px-6 border-border/40 hover:border-primary/50 group"
+                          onClick={() => setSelectedWithdrawMethod(method.id)}
+                        >
+                          <div className="flex items-center gap-4">
+                            <method.icon className={`w-5 h-5 ${method.color}`} />
+                            <span className="font-bold">{method.name}</span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                        </Button>
+                      ))}
                     </div>
-                    <div className="space-y-2">
-                      <Label>Amount (USD)</Label>
-                      <Input type="number" placeholder="0.00" />
+                  ) : (
+                    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+                      <div className="flex items-center justify-between">
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedWithdrawMethod(null)}>← Back</Button>
+                        <h3 className="font-bold">
+                          {WITHDRAW_METHODS.find(m => m.id === selectedWithdrawMethod)?.name} Withdrawal
+                        </h3>
+                      </div>
+                      
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label>Withdraw From</Label>
+                          <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                            <option>Main Wallet ($24,500.00)</option>
+                            <option>Live Trading Account ($5,200.00)</option>
+                          </select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Amount (USD)</Label>
+                          <Input type="number" placeholder="0.00" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>
+                            {selectedWithdrawMethod === 'crypto' ? 'Wallet Address' : 
+                             selectedWithdrawMethod === 'paypal' ? 'PayPal Email' :
+                             selectedWithdrawMethod === 'bank' ? 'Account Number' :
+                             'Account Email'}
+                          </Label>
+                          <Input placeholder={`Enter your ${selectedWithdrawMethod} details`} />
+                        </div>
+                        <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-xl flex gap-3">
+                          <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0" />
+                          <p className="text-xs text-yellow-600 dark:text-yellow-400">Withdrawals are processed within 24 hours after verification.</p>
+                        </div>
+                        <Button className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" onClick={() => {
+                          toast({ title: "Withdrawal Confirmed", description: "Your request is being processed." });
+                          setSelectedWithdrawMethod(null);
+                        }}>
+                          Confirm Withdrawal
+                        </Button>
+                      </div>
                     </div>
-                    <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-xl flex gap-3">
-                      <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0" />
-                      <p className="text-xs text-yellow-600 dark:text-yellow-400">Withdrawals are processed within 24 hours after verification.</p>
-                    </div>
-                    <Button className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg">Request Withdrawal</Button>
-                  </div>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="transfer" className="space-y-6">
@@ -275,7 +389,6 @@ export default function WalletPage() {
           </Card>
         </div>
 
-        {/* History Section - Priority #3 */}
         <div className="space-y-6">
           <Card className="border-border/50 bg-card/50">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -313,16 +426,6 @@ export default function WalletPage() {
                 </div>
               ))}
             </CardContent>
-          </Card>
-
-          <Card className="border-primary/20 bg-primary/5 p-6 space-y-4">
-            <div className="flex items-center gap-3 text-primary">
-              <CheckCircle2 className="w-5 h-5" />
-              <h4 className="font-bold text-sm">Alpha Security Promise</h4>
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Your funds are held in segregated accounts with Tier-1 banks. All transactions are encrypted with 256-bit SSL protocols.
-            </p>
           </Card>
         </div>
       </div>
