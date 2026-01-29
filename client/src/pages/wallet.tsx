@@ -19,7 +19,6 @@ import {
   Copy,
   Globe,
   Upload,
-  CheckCircle2
 } from "lucide-react";
 import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +40,9 @@ const WITHDRAW_METHODS = [
   { id: 'skrill', name: 'Skrill.com', icon: Wallet, color: 'text-purple-600' },
 ];
 
-const Wallet = () => <div />;
+function Wallet() {
+  return <Bitcoin />;
+}
 
 export default function WalletPage() {
   const [selectedDepositMethod, setSelectedDepositMethod] = useState<string | null>(null);
@@ -325,7 +326,7 @@ export default function WalletPage() {
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <Label>Withdraw From</Label>
-                          <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                          <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none ring-offset-background">
                             <option>Main Wallet ($24,500.00)</option>
                             <option>Live Trading Account ($5,200.00)</option>
                           </select>
