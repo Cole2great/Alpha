@@ -19,6 +19,7 @@ import {
   Copy,
   Globe,
   Upload,
+  Wallet as WalletIcon
 } from "lucide-react";
 import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
@@ -37,12 +38,8 @@ const WITHDRAW_METHODS = [
   { id: 'paypal', name: 'PayPal.com', icon: Globe, color: 'text-blue-600' },
   { id: 'bank', name: 'Online Bank', icon: Building2, color: 'text-primary' },
   { id: 'wise', name: 'Wise.com', icon: RefreshCw, color: 'text-green-500' },
-  { id: 'skrill', name: 'Skrill.com', icon: Wallet, color: 'text-purple-600' },
+  { id: 'skrill', name: 'Skrill.com', icon: WalletIcon, color: 'text-purple-600' },
 ];
-
-function Wallet() {
-  return <Bitcoin />;
-}
 
 export default function WalletPage() {
   const [selectedDepositMethod, setSelectedDepositMethod] = useState<string | null>(null);
@@ -335,15 +332,53 @@ export default function WalletPage() {
                           <Label>Amount (USD)</Label>
                           <Input type="number" placeholder="0.00" />
                         </div>
-                        <div className="space-y-2">
-                          <Label>
-                            {selectedWithdrawMethod === 'crypto' ? 'Wallet Address' : 
-                             selectedWithdrawMethod === 'paypal' ? 'PayPal Email' :
-                             selectedWithdrawMethod === 'bank' ? 'Account Number' :
-                             'Account Email'}
-                          </Label>
-                          <Input placeholder={`Enter your ${selectedWithdrawMethod} details`} />
+
+                        {/* Dynamic Input Fields Based on Method */}
+                        <div className="space-y-4">
+                          {selectedWithdrawMethod === 'crypto' && (
+                            <div className="space-y-2">
+                              <Label>Wallet Address</Label>
+                              <Input placeholder="Enter your crypto wallet address" />
+                            </div>
+                          )}
+
+                          {(selectedWithdrawMethod === 'paypal' || selectedWithdrawMethod === 'wise' || selectedWithdrawMethod === 'skrill') && (
+                            <div className="space-y-2">
+                              <Label>Email Address</Label>
+                              <Input type="email" placeholder={`Enter your ${selectedWithdrawMethod} email`} />
+                            </div>
+                          )}
+
+                          {selectedWithdrawMethod === 'bank' && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label>Account Name</Label>
+                                <Input placeholder="Full name on account" />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Account Number</Label>
+                                <Input placeholder="Bank account number" />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>SWIFT / BIC</Label>
+                                <Input placeholder="SWIFT code" />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Routing / IBAN</Label>
+                                <Input placeholder="Routing number or IBAN" />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Email Address</Label>
+                                <Input type="email" placeholder="Contact email" />
+                              </div>
+                              <div className="space-y-2 md:col-span-2">
+                                <Label>Account Address</Label>
+                                <Input placeholder="Full residential or business address" />
+                              </div>
+                            </div>
+                          )}
                         </div>
+
                         <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-xl flex gap-3">
                           <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0" />
                           <p className="text-xs text-yellow-600 dark:text-yellow-400">Withdrawals are processed within 24 hours after verification.</p>
