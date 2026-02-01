@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  Plus,
   ArrowUpRight, 
   ArrowDownLeft, 
   RefreshCw, 
@@ -23,7 +22,9 @@ import {
   Wallet as WalletIcon,
   Activity,
   Zap,
-  CheckCircle2
+  CheckCircle2,
+  Plus,
+  PieChart
 } from "lucide-react";
 import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +82,7 @@ export default function WalletPage() {
     switch (id) {
       case 'wallet': return WalletIcon;
       case 'trading': return Activity;
-      case 'copy': return Copy;
+      case 'copy': return PieChart;
       case 'ai': return Zap;
       default: return Zap;
     }
@@ -222,7 +223,7 @@ export default function WalletPage() {
                             <div className="bg-white p-3 rounded-2xl shadow-xl">
                               <QrCode className="w-32 h-32 text-black" />
                             </div>
-                            <div className="space-y-3 w-full max-w-sm">
+                            <div className="space-y-3 w-full max-sm:w-full max-w-sm">
                               <Label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{selectedCrypto.name} Address</Label>
                               <div className="flex gap-2">
                                 <Input value={selectedCrypto.address} readOnly className="font-mono text-sm h-12 bg-background border-border/40 text-center" />

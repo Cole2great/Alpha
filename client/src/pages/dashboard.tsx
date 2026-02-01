@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { BALANCES, RECENT_TRANSACTIONS, TRADING_HISTORY } from "@/lib/mock-data";
-import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap } from "lucide-react";
+import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap, ShieldCheck, PieChart } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,7 +27,7 @@ export default function Dashboard() {
     switch (id) {
       case 'wallet': return Wallet;
       case 'trading': return Activity;
-      case 'copy': return Copy;
+      case 'copy': return PieChart;
       case 'ai': return Bot;
       default: return Zap;
     }
