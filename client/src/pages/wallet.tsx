@@ -19,7 +19,10 @@ import {
   Copy,
   Globe,
   Upload,
-  Wallet as WalletIcon
+  Wallet as WalletIcon,
+  Activity,
+  Zap,
+  CheckCircle2
 } from "lucide-react";
 import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +48,7 @@ export default function WalletPage() {
   const [selectedDepositMethod, setSelectedDepositMethod] = useState<string | null>(null);
   const [selectedCrypto, setSelectedCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
   const [selectedWithdrawMethod, setSelectedWithdrawMethod] = useState<string | null>(null);
+  const [selectedWithdrawCrypto, setSelectedWithdrawCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const { toast } = useToast();
@@ -72,6 +76,16 @@ export default function WalletPage() {
     }, 1500);
   };
 
+  const getBalanceIcon = (id: string) => {
+    switch (id) {
+      case 'wallet': return WalletIcon;
+      case 'trading': return Activity;
+      case 'copy': return Copy;
+      case 'ai': return Zap;
+      default: return Zap;
+    }
+  };
+
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -82,24 +96,27 @@ export default function WalletPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {BALANCES.map((balance) => (
-          <Card key={balance.id} className="border-border/50 bg-card/50 overflow-hidden relative group">
-            <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
-              <balance.icon className="w-16 h-16 -mr-4 -mt-4 rotate-12 text-primary" />
-            </div>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                <balance.icon className="w-3.5 h-3.5 text-primary" />
-                {balance.label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-display font-bold tracking-tight">
-                ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+        {BALANCES.map((balance) => {
+          const Icon = getBalanceIcon(balance.id);
+          return (
+            <Card key={balance.id} className="border-border/50 bg-card/50 overflow-hidden relative group">
+              <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                <Icon className="w-16 h-16 -mr-4 -mt-4 rotate-12 text-primary" />
               </div>
-            </CardContent>
-          </Card>
-        ))}
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                  <Icon className="w-3.5 h-3.5 text-primary" />
+                  {balance.label}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-display font-bold tracking-tight">
+                  ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
@@ -314,7 +331,7 @@ export default function WalletPage() {
                   ) : (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
                       <div className="flex items-center justify-between">
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedWithdrawMethod(null)}>← Back</Button>
+                        <Button variant="ghost" size="sm" onClick={() => { setSelectedWithdrawMethod(null); setSelectedWithdrawCrypto(null); }}>← Back</Button>
                         <h3 className="font-bold">
                           {WITHDRAW_METHODS.find(m => m.id === selectedWithdrawMethod)?.name} Withdrawal
                         </h3>
@@ -336,9 +353,37 @@ export default function WalletPage() {
                         {/* Dynamic Input Fields Based on Method */}
                         <div className="space-y-4">
                           {selectedWithdrawMethod === 'crypto' && (
-                            <div className="space-y-2">
-                              <Label>Wallet Address</Label>
-                              <Input placeholder="Enter your crypto wallet address" />
+                            <div className="space-y-6">
+                              {!selectedWithdrawCrypto ? (
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                  {CRYPTO_TOKENS.map((token) => (
+                                    <div 
+                                      key={token.symbol} 
+                                      className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group"
+                                      onClick={() => setSelectedWithdrawCrypto(token)}
+                                    >
+                                      <img src={token.icon} alt={token.name} className="w-10 h-10 mx-auto mb-2 group-hover:scale-110 transition-transform" />
+                                      <div className="font-bold text-sm">{token.symbol}</div>
+                                      <div className="text-[10px] text-muted-foreground uppercase">{token.name}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
+                                  <div className="flex items-center gap-3 p-3 rounded-xl bg-primary/5 border border-primary/10">
+                                    <img src={selectedWithdrawCrypto.icon} alt="" className="w-6 h-6" />
+                                    <div>
+                                      <div className="text-xs font-bold">{selectedWithdrawCrypto.name}</div>
+                                      <div className="text-[10px] text-muted-foreground">Network: {selectedWithdrawCrypto.symbol === 'USDT' ? 'TRC20' : 'Mainnet'}</div>
+                                    </div>
+                                    <Button variant="ghost" size="sm" className="ml-auto text-[10px] h-7" onClick={() => setSelectedWithdrawCrypto(null)}>Change</Button>
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label>{selectedWithdrawCrypto.symbol} Wallet Address</Label>
+                                    <Input placeholder={`Enter your ${selectedWithdrawCrypto.symbol} address`} />
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -383,10 +428,15 @@ export default function WalletPage() {
                           <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0" />
                           <p className="text-xs text-yellow-600 dark:text-yellow-400">Withdrawals are processed within 24 hours after verification.</p>
                         </div>
-                        <Button className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" onClick={() => {
-                          toast({ title: "Withdrawal Confirmed", description: "Your request is being processed." });
-                          setSelectedWithdrawMethod(null);
-                        }}>
+                        <Button 
+                          className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" 
+                          onClick={() => {
+                            toast({ title: "Withdrawal Confirmed", description: "Your request is being processed." });
+                            setSelectedWithdrawMethod(null);
+                            setSelectedWithdrawCrypto(null);
+                          }}
+                          disabled={selectedWithdrawMethod === 'crypto' && !selectedWithdrawCrypto}
+                        >
                           Confirm Withdrawal
                         </Button>
                       </div>
@@ -440,7 +490,7 @@ export default function WalletPage() {
                       tx.type === 'Withdrawal' ? 'bg-destructive/5 text-destructive' : 
                       'bg-primary/5 text-primary'
                     }`}>
-                      {tx.type === 'Deposit' ? <ArrowDownLeft className="w-4 h-4" /> : 
+                      {tx.type === 'Deposit' ? <Plus className="w-4 h-4" /> : 
                        tx.type === 'Withdrawal' ? <ArrowUpRight className="w-4 h-4" /> :
                        <RefreshCw className="w-4 h-4" />}
                     </div>

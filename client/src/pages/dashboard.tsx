@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { BALANCES, RECENT_TRANSACTIONS, TRADING_HISTORY } from "@/lib/mock-data";
-import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot } from "lucide-react";
+import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 
@@ -22,41 +22,61 @@ export default function Dashboard() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Map balance types to specific icons for dashboard
+  const getBalanceIcon = (id: string) => {
+    switch (id) {
+      case 'wallet': return Wallet;
+      case 'trading': return Activity;
+      case 'copy': return Copy;
+      case 'ai': return Bot;
+      default: return Zap;
+    }
+  };
+
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
       {/* Balance Cards Carousel */}
       <Carousel className="w-full">
         <CarouselContent className="-ml-4">
-          {BALANCES.map((balance) => (
-            <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
-              <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-                <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group">
-                  {/* Background Gradient for all modes */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
-                  
-                  <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
-                    <balance.icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
-                  </div>
-                  
-                  <CardHeader className="pb-2 relative z-10">
-                    <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
-                      <balance.icon className="w-3.5 h-3.5 text-white" />
-                      {balance.label}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="relative z-10">
-                    <div className="text-2xl font-display font-bold tracking-tight text-white">
-                      ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          {BALANCES.map((balance) => {
+            const Icon = getBalanceIcon(balance.id);
+            return (
+              <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
+                <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
+                  <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group">
+                    {/* Background Gradient for all modes */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
+                    
+                    <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
+                      <Icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
                     </div>
-                    <div className={`text-xs mt-2 flex items-center font-medium ${balance.change >= 0 ? 'text-white' : 'text-red-200'}`}>
-                      {balance.change >= 0 ? '+' : ''}{balance.change}%
-                      <span className="text-white/60 ml-1 font-normal italic">last 24h</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            </CarouselItem>
-          ))}
+                    
+                    <CardHeader className="pb-2 relative z-10">
+                      <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
+                        <Icon className="w-3.5 h-3.5 text-white" />
+                        {balance.label}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="relative z-10">
+                      <div className="text-2xl font-display font-bold tracking-tight text-white">
+                        ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </div>
+                      {balance.id !== 'wallet' ? (
+                        <div className={`text-xs mt-2 flex items-center font-medium ${balance.change >= 0 ? 'text-white' : 'text-red-200'}`}>
+                          {balance.change >= 0 ? '+' : ''}{balance.change.toFixed(2)} USD
+                          <span className="text-white/60 ml-1 font-normal italic">last 24h PNL</span>
+                        </div>
+                      ) : (
+                        <div className="text-xs mt-2 text-white/60 font-medium italic">
+                          Available Funds
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              </CarouselItem>
+            );
+          })}
         </CarouselContent>
       </Carousel>
 
@@ -147,7 +167,7 @@ export default function Dashboard() {
                       tx.type === 'Withdrawal' ? 'bg-destructive/5 text-destructive' : 
                       'bg-primary/5 text-primary'
                     }`}>
-                      {tx.type === 'Deposit' ? <ArrowUpRight className="w-5 h-5" /> : 
+                      {tx.type === 'Deposit' ? <Plus className="w-5 h-5" /> : 
                        tx.type === 'Withdrawal' ? <ArrowUpRight className="w-5 h-5 rotate-90" /> :
                        <TrendingUp className="w-5 h-5" />}
                     </div>
