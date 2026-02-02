@@ -1,12 +1,12 @@
 import { Link, useLocation } from "wouter";
-import { Home, BarChart2, Users, Wallet, Menu } from "lucide-react";
+import { LayoutDashboard, BarChart2, Users, Wallet, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function BottomNav() {
   const [location] = useLocation();
 
   const navItems = [
-    { href: "/", icon: Home, label: "Home" },
+    { href: "/", icon: LayoutDashboard, label: "Home" },
     { href: "/markets", icon: BarChart2, label: "Markets" },
     { href: "/trade/EURUSD", icon: Menu, label: "Trade", highlight: true },
     { href: "/copy-trading", icon: Users, label: "Copy" },
