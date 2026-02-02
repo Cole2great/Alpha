@@ -20,11 +20,10 @@ import {
   Globe,
   Upload,
   Wallet as WalletIcon,
-  Activity,
-  Zap,
+  BarChart2,
+  Bot,
   CheckCircle2,
   Plus,
-  PieChart
 } from "lucide-react";
 import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
@@ -81,10 +80,10 @@ export default function WalletPage() {
   const getBalanceIcon = (id: string) => {
     switch (id) {
       case 'wallet': return WalletIcon;
-      case 'trading': return Activity;
-      case 'copy': return PieChart;
-      case 'ai': return Zap;
-      default: return Zap;
+      case 'trading': return BarChart2;
+      case 'copy': return Copy;
+      case 'ai': return Bot;
+      default: return Bot;
     }
   };
 
