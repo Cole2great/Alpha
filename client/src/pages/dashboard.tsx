@@ -29,7 +29,7 @@ export default function Dashboard() {
       case 'trading': return BarChart2;
       case 'copy': return Copy;
       case 'ai': return Bot;
-      default: return Zap;
+      default: return Bot;
     }
   };
 
