@@ -42,10 +42,8 @@ export default function SignupPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
-           <Link href="/">
-            <a className="inline-block mb-4">
-              <img src="/logo.png" alt="AlphaTradeFX" className="h-[5.4rem] w-auto mx-auto" />
-            </a>
+          <Link href="/" className="inline-block mb-4">
+            <img src="/logo.png" alt="AlphaTradeFX" className="h-[5.4rem] w-auto mx-auto" />
           </Link>
           <h2 className="text-3xl font-bold tracking-tight">Create an account</h2>
           <p className="text-muted-foreground mt-2">Start trading global markets in minutes</p>
@@ -56,33 +54,33 @@ export default function SignupPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">First Name</label>
-                <Input placeholder="John" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                <Input placeholder="John" required value={firstName} onChange={(e) => setFirstName(e.target.value)} data-testid="input-firstname" />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Last Name</label>
-                <Input placeholder="Doe" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                <Input placeholder="Doe" required value={lastName} onChange={(e) => setLastName(e.target.value)} data-testid="input-lastname" />
               </div>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Email</label>
-              <Input type="email" placeholder="name@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input type="email" placeholder="name@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="input-email" />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Password</label>
-              <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="input-password" />
             </div>
             <div className="flex items-start gap-2 text-xs text-muted-foreground pt-2">
               <input type="checkbox" className="mt-1" required />
-              <span>I agree to the <Link href="/legal"><a className="underline">Terms & Conditions</a></Link> and <Link href="/legal"><a className="underline">Privacy Policy</a></Link>.</span>
+              <span>I agree to the <Link href="/legal" className="underline">Terms & Conditions</Link> and <Link href="/legal" className="underline">Privacy Policy</Link>.</span>
             </div>
-            <Button className="w-full h-11 mt-2" disabled={isLoading}>
+            <Button className="w-full h-11 mt-2" disabled={isLoading} data-testid="button-signup">
               {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               Create Account
             </Button>
           </form>
           
           <div className="mt-6 text-center text-sm text-muted-foreground">
-            Already have an account? <Link href="/login"><a className="text-primary hover:underline font-bold">Log in</a></Link>
+            Already have an account? <Link href="/login" className="text-primary hover:underline font-bold">Log in</Link>
           </div>
         </div>
       </div>

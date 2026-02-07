@@ -14,7 +14,6 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setIsLoading(true);
     
-    // Mock reset
     setTimeout(() => {
       setIsLoading(false);
       setIsSent(true);
@@ -29,10 +28,8 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
-          <Link href="/">
-            <a className="inline-block mb-4">
-              <img src="/logo.png" alt="AlphaTradeFX" className="h-[5.4rem] w-auto mx-auto" />
-            </a>
+          <Link href="/" className="inline-block mb-4">
+            <img src="/logo.png" alt="AlphaTradeFX" className="h-[5.4rem] w-auto mx-auto" />
           </Link>
           <h2 className="text-3xl font-bold tracking-tight">Reset Password</h2>
           <p className="text-muted-foreground mt-2">We'll send you instructions to reset your password</p>
@@ -43,9 +40,9 @@ export default function ForgotPasswordPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Email</label>
-                <Input type="email" placeholder="name@example.com" required />
+                <Input type="email" placeholder="name@example.com" required data-testid="input-email" />
               </div>
-              <Button className="w-full h-11" disabled={isLoading}>
+              <Button className="w-full h-11" disabled={isLoading} data-testid="button-reset">
                 {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 Send Instructions
               </Button>
@@ -62,7 +59,7 @@ export default function ForgotPasswordPage() {
           )}
           
           <div className="mt-6 text-center text-sm text-muted-foreground">
-            <Link href="/login"><a className="text-primary hover:underline flex items-center justify-center gap-2"><ArrowLeft className="w-3 h-3" /> Back to Login</a></Link>
+            <Link href="/login" className="text-primary hover:underline flex items-center justify-center gap-2"><ArrowLeft className="w-3 h-3" /> Back to Login</Link>
           </div>
         </div>
       </div>
