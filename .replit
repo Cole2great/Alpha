@@ -17,9 +17,10 @@ externalPort = 3000
 PORT = "5000"
 
 [deployment]
-deploymentTarget = "static"
+deploymentTarget = "autoscale"
 build = ["npm", "run", "build"]
 publicDir = "dist/public"
+run = ["node", "./dist/index.cjs"]
 
 [workflows]
 runButton = "Project"
@@ -39,8 +40,18 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "npm run dev:client"
+args = "npm run dev"
 waitForPort = 5000
 
 [agent]
-mockupState = "MOCKUP"
+mockupState = "FULLSTACK"
+
+[userenv]
+
+[userenv.shared]
+JWT_SECRET = "atfx_jwt_secret_k8m2n5p7q9r1s3t6"
+JWT_REFRESH_SECRET = "atfx_refresh_secret_v4w6x8y0z2a3b5c7"
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "AlphaAdmin2024!"
+NODE_ENV = "development"
+TWELVEDATA_API_KEY = "e19dce5296c246fa89041a6e29587f4c"
