@@ -11,7 +11,7 @@ export function PublicHeader() {
       <div className="container mx-auto px-4 h-20 flex items-center justify-between">
         <Link href="/">
           <a className="flex items-center gap-2">
-            <img src="/logo.png" alt="AlphaTradeFX" className="h-10 w-auto" />
+            <img src="/logo.png" alt="AlphaTradeFX" className="h-[4.5rem] w-auto" />
           </a>
         </Link>
 

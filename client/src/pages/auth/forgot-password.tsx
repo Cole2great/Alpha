@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
         <div className="text-center">
           <Link href="/">
             <a className="inline-block mb-4">
-              <img src="/logo.png" alt="AlphaTradeFX" className="h-12 w-auto mx-auto" />
+              <img src="/logo.png" alt="AlphaTradeFX" className="h-[5.4rem] w-auto mx-auto" />
             </a>
           </Link>
           <h2 className="text-3xl font-bold tracking-tight">Reset Password</h2>
