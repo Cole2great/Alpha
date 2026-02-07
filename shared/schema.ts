@@ -112,6 +112,10 @@ export const transactions = pgTable("transactions", {
   balanceType: text("balance_type").notNull(),
   status: text("status").notNull().default("pending"),
   description: text("description"),
+  proofImageUrl: text("proof_image_url"),
+  transactionHash: text("transaction_hash"),
+  walletAddress: text("wallet_address"),
+  method: text("method"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

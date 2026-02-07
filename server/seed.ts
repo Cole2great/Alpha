@@ -38,7 +38,7 @@ import bcrypt from "bcryptjs";
     await db.delete(users);
     console.log("✅ All existing data cleared.\n");
 
-    const adminPassword = await bcrypt.hash("admin123", 10);
+    const adminPassword = await bcrypt.hash("Admin@1234", 10);
     const demoPassword = await bcrypt.hash("demo123", 10);
 
     const [adminUser] = await db

@@ -18,6 +18,29 @@ import {
   insertAiBotSchema,
 } from "@shared/schema";
 import { z } from "zod";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+
+const uploadsDir = path.join(process.cwd(), "uploads");
+if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadsDir),
+    filename: (_req, file, cb) => {
+      const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(file.originalname)}`;
+      cb(null, uniqueName);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = /jpeg|jpg|png|pdf|gif|webp/;
+    const ext = allowed.test(path.extname(file.originalname).toLowerCase());
+    const mime = allowed.test(file.mimetype);
+    cb(null, ext && mime);
+  },
+});
 
 const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
   EURUSD: "EUR/USD",
@@ -100,6 +123,17 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  const express = await import("express");
+  app.use("/uploads", express.default.static(uploadsDir));
+
+  app.post("/api/upload", authMiddleware, upload.single("file"), (req: Request, res: Response) => {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+    const fileUrl = `/uploads/${req.file.filename}`;
+    res.json({ url: fileUrl, filename: req.file.filename });
+  });
 
   // ─── AUTH ROUTES ───────────────────────────────────────────────
 
@@ -576,7 +610,7 @@ export async function registerRoutes(
 
   app.post("/api/finance/deposit", authMiddleware, async (req: Request, res: Response) => {
     try {
-      const { amount, method } = req.body;
+      const { amount, method, proofImageUrl, transactionHash, walletAddress } = req.body;
       if (!amount || new Decimal(amount).lte(0)) {
         return res.status(400).json({ message: "Invalid amount" });
       }
@@ -588,12 +622,16 @@ export async function registerRoutes(
         balanceType: "wallet",
         status: "pending",
         description: method ? `Deposit via ${method}` : "Deposit request",
+        proofImageUrl: proofImageUrl || null,
+        transactionHash: transactionHash || null,
+        walletAddress: walletAddress || null,
+        method: method || null,
       });
 
       await storage.createNotification({
         userId: req.user.id,
         title: "Deposit Request",
-        message: "Deposit request submitted",
+        message: `Deposit of $${amount} via ${method || "crypto"} submitted for approval`,
         type: "finance",
       });
 
@@ -605,7 +643,7 @@ export async function registerRoutes(
 
   app.post("/api/finance/withdraw", authMiddleware, async (req: Request, res: Response) => {
     try {
-      const { amount, method } = req.body;
+      const { amount, method, walletAddress } = req.body;
       if (!amount || new Decimal(amount).lte(0)) {
         return res.status(400).json({ message: "Invalid amount" });
       }
@@ -622,12 +660,14 @@ export async function registerRoutes(
         balanceType: "wallet",
         status: "pending",
         description: method ? `Withdrawal via ${method}` : "Withdrawal request",
+        walletAddress: walletAddress || null,
+        method: method || null,
       });
 
       await storage.createNotification({
         userId: req.user.id,
         title: "Withdrawal Request",
-        message: "Withdrawal request submitted",
+        message: `Withdrawal of $${amount} via ${method || "crypto"} submitted for approval`,
         type: "finance",
       });
 
