@@ -165,7 +165,7 @@ import bcrypt from "bcryptjs";
       .values([
         {
           name: "AlphaBot Pro",
-          description: "Advanced HFT strategy for major pairs",
+          description: "Advanced HFT strategy for major pairs with multi-timeframe analysis and smart order routing",
           strategy: "High-frequency momentum",
           totalReturn: "89.4",
           accuracy: "92",
@@ -173,7 +173,7 @@ import bcrypt from "bcryptjs";
         },
         {
           name: "Neural Scalper",
-          description: "Neural network based scalping bot",
+          description: "Neural network based scalping bot optimized for volatile market conditions",
           strategy: "AI-driven scalping",
           totalReturn: "156.2",
           accuracy: "88",
@@ -181,11 +181,27 @@ import bcrypt from "bcryptjs";
         },
         {
           name: "Delta Hedger",
-          description: "Market neutral crypto strategy",
+          description: "Market neutral crypto strategy using advanced hedging algorithms across correlated pairs",
           strategy: "Delta-neutral hedging",
           totalReturn: "42.5",
           accuracy: "95",
           riskLevel: "medium",
+        },
+        {
+          name: "Quantum Trend",
+          description: "Quantum-inspired trend following algorithm for forex and indices with adaptive risk management",
+          strategy: "Trend following",
+          totalReturn: "127.8",
+          accuracy: "85",
+          riskLevel: "medium",
+        },
+        {
+          name: "GridMaster AI",
+          description: "Automated grid trading bot that profits from range-bound markets across all asset classes",
+          strategy: "Grid trading",
+          totalReturn: "64.3",
+          accuracy: "91",
+          riskLevel: "low",
         },
       ])
       .returning();

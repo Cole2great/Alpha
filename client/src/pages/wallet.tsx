@@ -65,16 +65,59 @@ export default function WalletPage() {
   const [transferTo, setTransferTo] = useState("live");
   const [transferAmount, setTransferAmount] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [depositAmount, setDepositAmount] = useState("");
+  const [depositTxHash, setDepositTxHash] = useState("");
+  const [depositProofUrl, setDepositProofUrl] = useState<string | null>(null);
+  const [depositProofName, setDepositProofName] = useState<string | null>(null);
+  const [isUploadingProof, setIsUploadingProof] = useState(false);
+  const [withdrawWalletAddress, setWithdrawWalletAddress] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: balances = [], isLoading: balancesLoading } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
   const { data: transactions = [], isLoading: txLoading } = useQuery<any[]>({ queryKey: ["/api/finance/transactions"] });
 
+  const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingProof(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json();
+      setDepositProofUrl(data.url);
+      setDepositProofName(file.name);
+      toast({ title: "Proof Uploaded", description: "Payment screenshot uploaded successfully." });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Upload Failed", description: err.message });
+    } finally {
+      setIsUploadingProof(false);
+    }
+  };
+
   const depositMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/finance/deposit", { amount: 0, method: "crypto" }),
+    mutationFn: () => apiRequest("POST", "/api/finance/deposit", {
+      amount: parseFloat(depositAmount),
+      method: selectedCrypto ? `crypto-${selectedCrypto.symbol}` : "crypto",
+      proofImageUrl: depositProofUrl,
+      transactionHash: depositTxHash || null,
+      walletAddress: selectedCrypto?.address || null,
+    }),
     onSuccess: () => {
-      toast({ title: "Deposit Initiated", description: "Awaiting blockchain confirmation. This may take a few minutes." });
+      toast({ title: "Deposit Submitted", description: "Your deposit is pending admin approval." });
+      setDepositAmount("");
+      setDepositTxHash("");
+      setDepositProofUrl(null);
+      setDepositProofName(null);
+      setSelectedCrypto(null);
+      setSelectedDepositMethod(null);
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
       queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
     },
@@ -84,12 +127,18 @@ export default function WalletPage() {
   });
 
   const withdrawMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/finance/withdraw", { amount: parseFloat(withdrawAmount) }),
+    mutationFn: () => apiRequest("POST", "/api/finance/withdraw", {
+      amount: parseFloat(withdrawAmount),
+      method: selectedWithdrawMethod === 'crypto' && selectedWithdrawCrypto
+        ? `crypto-${selectedWithdrawCrypto.symbol}` : selectedWithdrawMethod,
+      walletAddress: withdrawWalletAddress || null,
+    }),
     onSuccess: () => {
-      toast({ title: "Withdrawal Confirmed", description: "Your request is being processed." });
+      toast({ title: "Withdrawal Submitted", description: "Your withdrawal is pending admin approval." });
       setSelectedWithdrawMethod(null);
       setSelectedWithdrawCrypto(null);
       setWithdrawAmount("");
+      setWithdrawWalletAddress("");
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
       queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
     },
@@ -297,30 +346,74 @@ export default function WalletPage() {
                                 </Button>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-full">
-                              <div className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-                              Awaiting blockchain confirmation...
-                            </div>
                           </div>
 
                           <div className="space-y-4">
                             <div className="space-y-2">
-                              <Label>Transaction Hash (TXID) or Screenshot</Label>
-                              <div className="flex gap-2">
-                                <Input placeholder="Paste your transaction ID here" className="h-12 border-border/40" />
-                                <Button variant="outline" size="icon" className="h-12 w-12 shrink-0">
-                                  <Upload className="w-5 h-5" />
-                                </Button>
-                              </div>
-                              <p className="text-[10px] text-muted-foreground italic">Provide proof of payment for faster verification.</p>
+                              <Label>Deposit Amount (USD)</Label>
+                              <Input
+                                type="number"
+                                placeholder="Enter amount in USD"
+                                value={depositAmount}
+                                onChange={(e) => setDepositAmount(e.target.value)}
+                                className="h-12 border-border/40"
+                                data-testid="input-deposit-amount"
+                              />
                             </div>
+
+                            <div className="space-y-2">
+                              <Label>Transaction Hash (TXID)</Label>
+                              <Input
+                                placeholder="Paste your transaction ID here"
+                                value={depositTxHash}
+                                onChange={(e) => setDepositTxHash(e.target.value)}
+                                className="h-12 border-border/40 font-mono"
+                                data-testid="input-deposit-txhash"
+                              />
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label>Payment Proof (Screenshot)</Label>
+                              <div className="flex gap-2 items-center">
+                                <label className="flex-1 cursor-pointer">
+                                  <input
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    className="hidden"
+                                    onChange={handleProofUpload}
+                                    data-testid="input-deposit-proof"
+                                  />
+                                  <div className="flex items-center justify-center gap-2 h-12 rounded-md border border-border/40 bg-background hover:bg-accent/10 transition-colors px-4">
+                                    {isUploadingProof ? (
+                                      <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
+                                    ) : depositProofName ? (
+                                      <><CheckCircle2 className="w-4 h-4 text-success" /> {depositProofName}</>
+                                    ) : (
+                                      <><Upload className="w-4 h-4" /> Choose file</>
+                                    )}
+                                  </div>
+                                </label>
+                                {depositProofUrl && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive text-xs h-8"
+                                    onClick={() => { setDepositProofUrl(null); setDepositProofName(null); }}
+                                  >
+                                    Remove
+                                  </Button>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-muted-foreground italic">Upload a screenshot of your payment for faster verification.</p>
+                            </div>
+
                             <Button 
                               className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" 
                               onClick={() => depositMutation.mutate()} 
-                              disabled={depositMutation.isPending}
+                              disabled={depositMutation.isPending || !depositAmount || parseFloat(depositAmount) <= 0}
                               data-testid="button-confirm-deposit"
                             >
-                              {depositMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Verifying...</> : "I have made the payment"}
+                              {depositMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Submitting...</> : `Submit Deposit Request — $${depositAmount || '0.00'}`}
                             </Button>
                           </div>
                         </div>
@@ -449,7 +542,12 @@ export default function WalletPage() {
                                   </div>
                                   <div className="space-y-2">
                                     <Label>{selectedWithdrawCrypto.symbol} Wallet Address</Label>
-                                    <Input placeholder={`Enter your ${selectedWithdrawCrypto.symbol} address`} />
+                                    <Input
+                                      placeholder={`Enter your ${selectedWithdrawCrypto.symbol} address`}
+                                      value={withdrawWalletAddress}
+                                      onChange={(e) => setWithdrawWalletAddress(e.target.value)}
+                                      data-testid="input-withdraw-wallet"
+                                    />
                                   </div>
                                 </div>
                               )}

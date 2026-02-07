@@ -30,7 +30,7 @@ export function Header() {
       <div className="container flex h-20 items-center justify-between px-4 md:px-6 mx-auto">
         <div className="flex items-center gap-4">
           <Link href="/platform/dashboard" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <img src="/logo.png" alt="AlphaTradeFX" className="h-[1.6rem] md:h-[8.1rem] w-auto md:scale-180 transform origin-left" />
+            <img src="/logo.png" alt="AlphaTradeFX" className="h-[2.2rem] md:h-[11.3rem] w-auto md:scale-180 transform origin-left" />
           </Link>
           
           <nav className="hidden lg:flex items-center gap-6 ml-24">

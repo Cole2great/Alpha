@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -10,11 +11,39 @@ import { CheckCircle2, Upload, Shield, AlertCircle, FileText, Loader2, Clock } f
 export default function KYCPage() {
   const { user, refreshUser } = useAuth();
   const { toast } = useToast();
+  const [uploadedFile, setUploadedFile] = useState<string | null>(null);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   const kycStatus = user?.kycStatus || "not_submitted";
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json();
+      setUploadedFile(data.url);
+      setUploadedFileName(file.name);
+      toast({ title: "Document Uploaded", description: "Your document has been uploaded successfully." });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Upload Failed", description: err.message });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const submitKycMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/user/kyc", { documentUrl: "pending-review" }),
+    mutationFn: () => apiRequest("POST", "/api/user/kyc", { documentUrl: uploadedFile || "pending-review" }),
     onSuccess: async () => {
       toast({ title: "Documents Submitted", description: "Your KYC documents are being reviewed." });
       await refreshUser();
@@ -115,13 +144,39 @@ export default function KYCPage() {
                     ) : (
                       <>
                         <p className="text-xs text-muted-foreground">Upload a utility bill or bank statement from the last 3 months</p>
-                        <div className="border-2 border-dashed border-border/50 rounded-xl p-8 text-center bg-muted/20 hover:bg-muted/30 transition-colors cursor-pointer group">
-                          <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <FileText className="w-6 h-6 text-primary" />
+                        <label className="cursor-pointer block">
+                          <input
+                            type="file"
+                            accept="image/*,.pdf"
+                            className="hidden"
+                            onChange={handleFileUpload}
+                            data-testid="input-kyc-upload"
+                          />
+                          <div className="border-2 border-dashed border-border/50 rounded-xl p-8 text-center bg-muted/20 hover:bg-muted/30 transition-colors group">
+                            <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                              {isUploading ? (
+                                <Loader2 className="w-6 h-6 text-primary animate-spin" />
+                              ) : uploadedFileName ? (
+                                <CheckCircle2 className="w-6 h-6 text-success" />
+                              ) : (
+                                <FileText className="w-6 h-6 text-primary" />
+                              )}
+                            </div>
+                            {isUploading ? (
+                              <p className="text-sm font-medium">Uploading...</p>
+                            ) : uploadedFileName ? (
+                              <>
+                                <p className="text-sm font-medium text-success">{uploadedFileName}</p>
+                                <p className="text-xs text-muted-foreground mt-1">Click to replace</p>
+                              </>
+                            ) : (
+                              <>
+                                <p className="text-sm font-medium">Click or drag files to upload</p>
+                                <p className="text-xs text-muted-foreground mt-1">PDF, JPG or PNG up to 10MB</p>
+                              </>
+                            )}
                           </div>
-                          <p className="text-sm font-medium">Click or drag files to upload</p>
-                          <p className="text-xs text-muted-foreground mt-1">PDF, JPG or PNG up to 10MB</p>
-                        </div>
+                        </label>
                       </>
                     )}
                   </div>
@@ -132,7 +187,7 @@ export default function KYCPage() {
               <Button 
                 className="w-full mt-4 h-12"
                 onClick={() => submitKycMutation.mutate()}
-                disabled={submitKycMutation.isPending}
+                disabled={submitKycMutation.isPending || !uploadedFile}
                 data-testid="button-submit-kyc"
               >
                 {submitKycMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Submitting...</> : "Submit Documents"}

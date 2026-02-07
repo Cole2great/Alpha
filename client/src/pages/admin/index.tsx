@@ -21,7 +21,7 @@ import {
 import {
   Users, DollarSign, TrendingUp, Bot, Shield, Activity,
   CheckCircle2, XCircle, Clock, Send, MessageSquare, Plus,
-  BarChart3, Settings, Eye, Ban, Loader2,
+  BarChart3, Settings, Eye, Ban, Loader2, ExternalLink,
 } from "lucide-react";
 
 function StatCard({ title, value, icon: Icon, color }: { title: string; value: string | number; icon: any; color: string }) {
@@ -192,7 +192,8 @@ function TransactionsTab() {
                     <TableHead>User ID</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Amount</TableHead>
-                    <TableHead>Account</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Details</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -201,14 +202,41 @@ function TransactionsTab() {
                   {pending.map((tx: any) => (
                     <TableRow key={tx.id} data-testid={`row-tx-${tx.id}`}>
                       <TableCell className="font-mono text-xs">#{tx.id}</TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">{tx.userId.slice(0, 8)}...</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{typeof tx.userId === 'string' ? tx.userId.slice(0, 8) + '...' : tx.userId}</TableCell>
                       <TableCell>
                         <Badge variant={tx.type === "deposit" ? "default" : "destructive"} className="text-[10px] uppercase">
                           {tx.type}
                         </Badge>
                       </TableCell>
                       <TableCell className="font-bold">${parseFloat(tx.amount).toLocaleString()}</TableCell>
-                      <TableCell className="text-xs uppercase text-muted-foreground">{tx.balanceType}</TableCell>
+                      <TableCell className="text-xs uppercase text-muted-foreground">{tx.method || tx.balanceType}</TableCell>
+                      <TableCell className="max-w-[200px]">
+                        <div className="space-y-1">
+                          {tx.transactionHash && (
+                            <div className="text-[10px] text-muted-foreground font-mono truncate" title={tx.transactionHash}>
+                              TXID: {tx.transactionHash.slice(0, 16)}...
+                            </div>
+                          )}
+                          {tx.walletAddress && (
+                            <div className="text-[10px] text-muted-foreground font-mono truncate" title={tx.walletAddress}>
+                              Addr: {tx.walletAddress.slice(0, 16)}...
+                            </div>
+                          )}
+                          {tx.proofImageUrl && (
+                            <a
+                              href={tx.proofImageUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] text-primary hover:underline flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3 h-3" /> View Proof
+                            </a>
+                          )}
+                          {!tx.transactionHash && !tx.walletAddress && !tx.proofImageUrl && (
+                            <span className="text-[10px] text-muted-foreground italic">No details</span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{new Date(tx.createdAt).toLocaleString()}</TableCell>
                       <TableCell className="text-right space-x-1">
                         <Button
