@@ -7,10 +7,8 @@ export function PublicFooter() {
       <div className="container mx-auto px-4">
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 mb-12">
           <div className="col-span-2 lg:col-span-2">
-            <Link href="/">
-              <a className="flex items-center gap-2 mb-4">
-                <img src="/logo.png" alt="AlphaTradeFX" className="h-[3.6rem] w-auto" />
-              </a>
+            <Link href="/" className="flex items-center gap-2 mb-4">
+              <img src="/logo.png" alt="AlphaTradeFX" className="h-[3.6rem] w-auto" />
             </Link>
             <p className="text-muted-foreground text-sm max-w-sm mb-6">
               AlphaTradeFX is a leading global CFD broker offering reliable access to the world's most popular financial markets.
@@ -26,26 +24,26 @@ export function PublicFooter() {
           <div>
             <h4 className="font-bold mb-4">Trading</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><Link href="/markets"><a className="hover:text-primary">Markets</a></Link></li>
-              <li><Link href="/accounts-leverage"><a className="hover:text-primary">Accounts</a></Link></li>
-              <li><Link href="/copy-trading"><a className="hover:text-primary">Copy Trading</a></Link></li>
-              <li><Link href="/ai-bots"><a className="hover:text-primary">AI Bots</a></Link></li>
+              <li><Link href="/markets" className="hover:text-primary">Markets</Link></li>
+              <li><Link href="/accounts-leverage" className="hover:text-primary">Accounts</Link></li>
+              <li><Link href="/copy-trading" className="hover:text-primary">Copy Trading</Link></li>
+              <li><Link href="/ai-bots" className="hover:text-primary">AI Bots</Link></li>
             </ul>
           </div>
 
           <div>
             <h4 className="font-bold mb-4">Company</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><Link href="/about"><a className="hover:text-primary">About Us</a></Link></li>
-              <li><Link href="/contact"><a className="hover:text-primary">Contact</a></Link></li>
-              <li><Link href="/legal"><a className="hover:text-primary">Legal Documents</a></Link></li>
+              <li><Link href="/about" className="hover:text-primary">About Us</Link></li>
+              <li><Link href="/contact" className="hover:text-primary">Contact</Link></li>
+              <li><Link href="/legal" className="hover:text-primary">Legal Documents</Link></li>
             </ul>
           </div>
 
           <div>
             <h4 className="font-bold mb-4">Support</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><Link href="/contact"><a className="hover:text-primary">Help Center</a></Link></li>
+              <li><Link href="/contact" className="hover:text-primary">Help Center</Link></li>
               <li><a href="mailto:support@alphatradefx.com" className="hover:text-primary flex items-center gap-2"><Mail className="w-4 h-4" /> Email Us</a></li>
             </ul>
           </div>
@@ -53,7 +51,7 @@ export function PublicFooter() {
 
         <div className="pt-8 border-t border-border/50 text-center md:text-left flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} AlphaTradeFX. All rights reserved.
+            &copy; {new Date().getFullYear()} AlphaTradeFX. All rights reserved.
           </p>
           <div className="text-xs text-muted-foreground">
             Risk Warning: Trading involves significant risk.

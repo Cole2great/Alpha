@@ -19,20 +19,63 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 
+const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
+  EURUSD: "EUR/USD",
+  GBPUSD: "GBP/USD",
+  USDJPY: "USD/JPY",
+  AUDUSD: "AUD/USD",
+  USDCAD: "USD/CAD",
+  NZDUSD: "NZD/USD",
+  USDCHF: "USD/CHF",
+  EURGBP: "EUR/GBP",
+  BTCUSD: "BTC/USD",
+  ETHUSD: "ETH/USD",
+  SOLUSD: "SOL/USD",
+  XRPUSD: "XRP/USD",
+  XAUUSD: "XAU/USD",
+  XAGUSD: "XAG/USD",
+};
+
+const priceCache: Map<string, { price: number; timestamp: number }> = new Map();
+const CACHE_TTL_MS = 5000;
+
+function toTwelveDataSymbol(symbol: string): string {
+  return TWELVE_DATA_SYMBOL_MAP[symbol] || symbol;
+}
+
 async function fetchPrice(symbol: string): Promise<number> {
+  const cached = priceCache.get(symbol);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.price;
+  }
+
   try {
     const apiKey = process.env.TWELVEDATA_API_KEY;
-    if (!apiKey) throw new Error("No API key");
+    if (!apiKey) throw new Error("TWELVEDATA_API_KEY not set");
+
+    const tdSymbol = toTwelveDataSymbol(symbol);
     const res = await fetch(
-      `https://api.twelvedata.com/price?symbol=${symbol}&apikey=${apiKey}`
+      `https://api.twelvedata.com/price?symbol=${encodeURIComponent(tdSymbol)}&apikey=${apiKey}`
     );
     const data = await res.json();
-    if (data.price) return parseFloat(data.price);
-    throw new Error("No price in response");
-  } catch {
+
+    if (data.price) {
+      const price = parseFloat(data.price);
+      priceCache.set(symbol, { price, timestamp: Date.now() });
+      return price;
+    }
+
+    if (data.code || data.status === "error") {
+      console.warn(`[TwelveData] Error for ${symbol} (${tdSymbol}): ${data.message}`);
+    }
+    throw new Error(data.message || "No price in response");
+  } catch (err: any) {
+    console.warn(`[TwelveData] Fallback to simulated price for ${symbol}: ${err.message}`);
     const instrument = await storage.getInstrumentBySymbol(symbol);
     const base = instrument?.contractSize ? parseFloat(instrument.contractSize) : 100;
-    return base * (1 + (Math.random() - 0.5) * 0.01);
+    const simulatedPrice = base * (1 + (Math.random() - 0.5) * 0.01);
+    priceCache.set(symbol, { price: simulatedPrice, timestamp: Date.now() });
+    return simulatedPrice;
   }
 }
 
