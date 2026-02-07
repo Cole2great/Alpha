@@ -26,9 +26,9 @@ export default function Dashboard() {
   const getBalanceIcon = (id: string) => {
     switch (id) {
       case 'wallet': return Wallet;
-      case 'trading': return TrendingUp;
+      case 'live': return TrendingUp;
       case 'copy': return Copy;
-      case 'ai': return Bot;
+      case 'bot': return Bot;
       default: return Bot;
     }
   };
