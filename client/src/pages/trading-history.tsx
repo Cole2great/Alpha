@@ -1,11 +1,14 @@
-import { TRADING_HISTORY } from "@/lib/mock-data";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { History, Filter, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function TradingHistory() {
+  const { data: trades = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/trading/history"] });
+
   return (
     <div className="container p-4 md:p-6 space-y-6 max-w-6xl mx-auto">
       <div className="flex items-center justify-between">
@@ -33,22 +36,45 @@ export default function TradingHistory() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {TRADING_HISTORY.map((trade) => (
-                <TableRow key={trade.id} className="cursor-pointer border-border/50">
-                  <TableCell className="font-bold">{trade.symbol}</TableCell>
-                  <TableCell>
-                    <Badge variant={trade.side === 'Buy' ? 'default' : 'destructive'} className="bg-opacity-10">
-                      {trade.side}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{trade.lot}</TableCell>
-                  <TableCell className="hidden md:table-cell font-mono text-xs">{trade.open}</TableCell>
-                  <TableCell className="hidden md:table-cell font-mono text-xs">{trade.close}</TableCell>
-                  <TableCell className={`text-right font-bold ${trade.pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
-                    {trade.pnl >= 0 ? '+' : ''}{trade.pnl.toFixed(2)}
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-12" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                    <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
+                    <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
+                  </TableRow>
+                ))
+              ) : trades.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                    No trading history yet
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                trades.map((trade: any) => {
+                  const pnl = parseFloat(trade.pnl || "0");
+                  const side = trade.side?.charAt(0).toUpperCase() + trade.side?.slice(1);
+                  return (
+                    <TableRow key={trade.id} className="cursor-pointer border-border/50" data-testid={`row-trade-${trade.id}`}>
+                      <TableCell className="font-bold">{trade.symbol}</TableCell>
+                      <TableCell>
+                        <Badge variant={side === 'Buy' ? 'default' : 'destructive'} className="bg-opacity-10">
+                          {side}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{parseFloat(trade.lotSize || "0")}</TableCell>
+                      <TableCell className="hidden md:table-cell font-mono text-xs">{parseFloat(trade.entryPrice || "0")}</TableCell>
+                      <TableCell className="hidden md:table-cell font-mono text-xs">{parseFloat(trade.exitPrice || "0")}</TableCell>
+                      <TableCell className={`text-right font-bold ${pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
             </TableBody>
           </Table>
         </CardContent>

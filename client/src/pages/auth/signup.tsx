@@ -4,25 +4,38 @@ import { Link, useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const { signup } = useAuth();
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Mock signup
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await signup({ email, password, firstName, lastName });
       toast({
         title: "Account Created",
         description: "Welcome to AlphaTradeFX! Redirecting...",
       });
       setLocation("/platform/dashboard");
-    }, 1500);
+    } catch (error: any) {
+      toast({
+        title: "Signup Failed",
+        description: error.message || "Could not create account",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -43,20 +56,20 @@ export default function SignupPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">First Name</label>
-                <Input placeholder="John" required />
+                <Input placeholder="John" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Last Name</label>
-                <Input placeholder="Doe" required />
+                <Input placeholder="Doe" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
               </div>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Email</label>
-              <Input type="email" placeholder="name@example.com" required />
+              <Input type="email" placeholder="name@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Password</label>
-              <Input type="password" required minLength={8} />
+              <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             <div className="flex items-start gap-2 text-xs text-muted-foreground pt-2">
               <input type="checkbox" className="mt-1" required />

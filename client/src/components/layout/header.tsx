@@ -10,15 +10,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { USER } from "@/lib/mock-data";
+import { useAuth } from "@/lib/auth";
 import { useTheme } from "next-themes";
 
 export function Header() {
   const [location] = useLocation();
   const { theme, setTheme } = useTheme();
+  const { user, logout } = useAuth();
   const isTradePage = location.startsWith("/trade");
 
   if (isTradePage && typeof window !== 'undefined' && window.innerWidth < 768) return null;
+
+  const displayName = (user?.firstName || '') + ' ' + (user?.lastName || '');
+  const initials = (user?.firstName?.[0] || '') + (user?.lastName?.[0] || '');
+  const hasUnread = false;
 
   return (
     <header className="sticky top-0 z-40 w-full bg-background/80 backdrop-blur-md border-b border-border/50">
@@ -50,7 +55,7 @@ export function Header() {
           <Link href="/platform/notifications">
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground relative">
               <Bell className="h-5 w-5" />
-              {USER.notifications.some(n => !n.read) && (
+              {hasUnread && (
                 <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-primary animate-pulse shadow-[0_0_10px_hsl(var(--primary))]" />
               )}
             </Button>
@@ -60,17 +65,17 @@ export function Header() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-10 w-10 rounded-full border border-border/50">
                 <Avatar className="h-full w-full">
-                  <AvatarImage src={USER.avatar} alt={USER.name} />
-                  <AvatarFallback>AT</AvatarFallback>
+                  <AvatarImage src="" alt={displayName} />
+                  <AvatarFallback>{initials}</AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56" align="end" forceMount>
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{USER.name}</p>
+                  <p className="text-sm font-medium leading-none">{displayName}</p>
                   <p className="text-xs leading-none text-muted-foreground">
-                    {USER.kycStatus === "verified" ? "Verified Account" : "Unverified"}
+                    {user?.kycStatus === "approved" ? "Verified Account" : "Unverified"}
                   </p>
                 </div>
               </DropdownMenuLabel>
@@ -83,9 +88,9 @@ export function Header() {
               <Link href="/platform/support"><DropdownMenuItem><MessageSquare className="mr-2 h-4 w-4" /><span>Support Chat</span></DropdownMenuItem></Link>
               <Link href="/platform/kyc"><DropdownMenuItem><ShieldCheck className="mr-2 h-4 w-4" /><span>KYC Status</span></DropdownMenuItem></Link>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive focus:text-destructive">
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => logout()}>
                 <LogOut className="mr-2 h-4 w-4" />
-                <Link href="/login"><span>Log out</span></Link>
+                <span>Log out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

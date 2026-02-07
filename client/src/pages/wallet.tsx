@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,9 +27,9 @@ import {
   CheckCircle2,
   Plus,
 } from "lucide-react";
-import { BALANCES, RECENT_TRANSACTIONS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const CRYPTO_TOKENS = [
   { symbol: "BTC", name: "Bitcoin", icon: "https://cryptologos.cc/logos/bitcoin-btc-logo.png", address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh" },
@@ -45,14 +47,68 @@ const WITHDRAW_METHODS = [
   { id: 'skrill', name: 'Skrill.com', icon: WalletIcon, color: 'text-purple-600' },
 ];
 
+const BALANCE_LABELS: Record<string, string> = {
+  wallet: "Wallet Balance",
+  live: "Live Trading",
+  copy: "Copy Trading",
+  bot: "AI Bot Balance",
+};
+
 export default function WalletPage() {
   const [selectedDepositMethod, setSelectedDepositMethod] = useState<string | null>(null);
   const [selectedCrypto, setSelectedCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
   const [selectedWithdrawMethod, setSelectedWithdrawMethod] = useState<string | null>(null);
   const [selectedWithdrawCrypto, setSelectedWithdrawCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isDepositing, setIsDepositing] = useState(false);
+  const [transferFrom, setTransferFrom] = useState("wallet");
+  const [transferTo, setTransferTo] = useState("live");
+  const [transferAmount, setTransferAmount] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: balances = [], isLoading: balancesLoading } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
+  const { data: transactions = [], isLoading: txLoading } = useQuery<any[]>({ queryKey: ["/api/finance/transactions"] });
+
+  const depositMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/finance/deposit", { amount: 0, method: "crypto" }),
+    onSuccess: () => {
+      toast({ title: "Deposit Initiated", description: "Awaiting blockchain confirmation. This may take a few minutes." });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+    },
+    onError: (err: any) => {
+      toast({ variant: "destructive", title: "Deposit Failed", description: err.message });
+    },
+  });
+
+  const withdrawMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/finance/withdraw", { amount: parseFloat(withdrawAmount) }),
+    onSuccess: () => {
+      toast({ title: "Withdrawal Confirmed", description: "Your request is being processed." });
+      setSelectedWithdrawMethod(null);
+      setSelectedWithdrawCrypto(null);
+      setWithdrawAmount("");
+      queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+    },
+    onError: (err: any) => {
+      toast({ variant: "destructive", title: "Withdrawal Failed", description: err.message });
+    },
+  });
+
+  const transferMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/finance/transfer", { from: transferFrom, to: transferTo, amount: parseFloat(transferAmount) }),
+    onSuccess: () => {
+      toast({ title: "Transfer Complete", description: `Transferred $${transferAmount} successfully.` });
+      setTransferAmount("");
+      queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/finance/transactions"] });
+    },
+    onError: (err: any) => {
+      toast({ variant: "destructive", title: "Transfer Failed", description: err.message });
+    },
+  });
 
   const handleCardPayment = () => {
     setIsProcessing(true);
@@ -66,17 +122,6 @@ export default function WalletPage() {
     }, 2000);
   };
 
-  const handleConfirmDeposit = () => {
-    setIsDepositing(true);
-    setTimeout(() => {
-      setIsDepositing(false);
-      toast({
-        title: "Deposit Initiated",
-        description: "Awaiting blockchain confirmation. This may take a few minutes.",
-      });
-    }, 1500);
-  };
-
   const getBalanceIcon = (id: string) => {
     switch (id) {
       case 'wallet': return WalletIcon;
@@ -85,6 +130,11 @@ export default function WalletPage() {
       case 'bot': return Bot;
       default: return Bot;
     }
+  };
+
+  const getBalanceAmount = (type: string) => {
+    const b = balances.find((bal: any) => bal.type === type);
+    return b ? parseFloat(b.amount) : 0;
   };
 
   return (
@@ -97,27 +147,37 @@ export default function WalletPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {BALANCES.map((balance) => {
-          const Icon = getBalanceIcon(balance.id);
-          return (
-            <Card key={balance.id} className="border-border/50 bg-card/50 overflow-hidden relative group">
-              <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
-                <Icon className="w-16 h-16 -mr-4 -mt-4 rotate-12 text-primary" />
-              </div>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                  <Icon className="w-3.5 h-3.5 text-primary" />
-                  {balance.label}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-display font-bold tracking-tight">
-                  ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </div>
-              </CardContent>
+        {balancesLoading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i} className="border-border/50 bg-card/50 overflow-hidden relative">
+              <CardHeader className="pb-2"><Skeleton className="h-4 w-24" /></CardHeader>
+              <CardContent><Skeleton className="h-8 w-32" /></CardContent>
             </Card>
-          );
-        })}
+          ))
+        ) : (
+          balances.map((balance: any) => {
+            const Icon = getBalanceIcon(balance.type);
+            const amount = parseFloat(balance.amount || "0");
+            return (
+              <Card key={balance.id} className="border-border/50 bg-card/50 overflow-hidden relative group" data-testid={`card-balance-${balance.type}`}>
+                <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                  <Icon className="w-16 h-16 -mr-4 -mt-4 rotate-12 text-primary" />
+                </div>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                    <Icon className="w-3.5 h-3.5 text-primary" />
+                    {BALANCE_LABELS[balance.type] || balance.type}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-display font-bold tracking-tight">
+                    ${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })
+        )}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
@@ -148,6 +208,7 @@ export default function WalletPage() {
                         variant="outline" 
                         className="h-20 justify-between px-6 border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-all group"
                         onClick={() => setSelectedDepositMethod('crypto')}
+                        data-testid="button-deposit-crypto"
                       >
                         <div className="flex items-center gap-4">
                           <div className="p-3 rounded-xl bg-primary/10 text-primary group-hover:scale-110 transition-transform">
@@ -165,6 +226,7 @@ export default function WalletPage() {
                         variant="outline" 
                         className="h-20 justify-between px-6 border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-all group"
                         onClick={() => setSelectedDepositMethod('card')}
+                        data-testid="button-deposit-card"
                       >
                         <div className="flex items-center gap-4">
                           <div className="p-3 rounded-xl bg-primary/10 text-primary group-hover:scale-110 transition-transform">
@@ -251,8 +313,13 @@ export default function WalletPage() {
                               </div>
                               <p className="text-[10px] text-muted-foreground italic">Provide proof of payment for faster verification.</p>
                             </div>
-                            <Button className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" onClick={handleConfirmDeposit} disabled={isDepositing}>
-                              {isDepositing ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Verifying...</> : "I have made the payment"}
+                            <Button 
+                              className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" 
+                              onClick={() => depositMutation.mutate()} 
+                              disabled={depositMutation.isPending}
+                              data-testid="button-confirm-deposit"
+                            >
+                              {depositMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Verifying...</> : "I have made the payment"}
                             </Button>
                           </div>
                         </div>
@@ -320,6 +387,7 @@ export default function WalletPage() {
                           variant="outline"
                           className="h-16 justify-between px-6 border-border/40 hover:border-primary/50 group"
                           onClick={() => setSelectedWithdrawMethod(method.id)}
+                          data-testid={`button-withdraw-${method.id}`}
                         >
                           <div className="flex items-center gap-4">
                             <method.icon className={`w-5 h-5 ${method.color}`} />
@@ -341,17 +409,16 @@ export default function WalletPage() {
                       <div className="space-y-4">
                         <div className="space-y-2">
                           <Label>Withdraw From</Label>
-                          <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none ring-offset-background">
-                            <option>Main Wallet ($24,500.00)</option>
-                            <option>Live Trading Account ($5,200.00)</option>
+                          <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none ring-offset-background" data-testid="select-withdraw-from">
+                            <option>Main Wallet (${getBalanceAmount("wallet").toLocaleString(undefined, { minimumFractionDigits: 2 })})</option>
+                            <option>Live Trading (${getBalanceAmount("live").toLocaleString(undefined, { minimumFractionDigits: 2 })})</option>
                           </select>
                         </div>
                         <div className="space-y-2">
                           <Label>Amount (USD)</Label>
-                          <Input type="number" placeholder="0.00" />
+                          <Input type="number" placeholder="0.00" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} data-testid="input-withdraw-amount" />
                         </div>
 
-                        {/* Dynamic Input Fields Based on Method */}
                         <div className="space-y-4">
                           {selectedWithdrawMethod === 'crypto' && (
                             <div className="space-y-6">
@@ -431,14 +498,11 @@ export default function WalletPage() {
                         </div>
                         <Button 
                           className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg" 
-                          onClick={() => {
-                            toast({ title: "Withdrawal Confirmed", description: "Your request is being processed." });
-                            setSelectedWithdrawMethod(null);
-                            setSelectedWithdrawCrypto(null);
-                          }}
-                          disabled={selectedWithdrawMethod === 'crypto' && !selectedWithdrawCrypto}
+                          onClick={() => withdrawMutation.mutate()}
+                          disabled={(selectedWithdrawMethod === 'crypto' && !selectedWithdrawCrypto) || withdrawMutation.isPending || !withdrawAmount}
+                          data-testid="button-confirm-withdraw"
                         >
-                          Confirm Withdrawal
+                          {withdrawMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Processing...</> : "Confirm Withdrawal"}
                         </Button>
                       </div>
                     </div>
@@ -450,8 +514,15 @@ export default function WalletPage() {
                     <div className="grid grid-cols-[1fr,auto,1fr] gap-4 items-center">
                       <div className="space-y-2">
                         <Label>From</Label>
-                        <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                          <option>Main Wallet</option>
+                        <select 
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          value={transferFrom}
+                          onChange={(e) => setTransferFrom(e.target.value)}
+                          data-testid="select-transfer-from"
+                        >
+                          {balances.map((b: any) => (
+                            <option key={b.type} value={b.type}>{BALANCE_LABELS[b.type] || b.type}</option>
+                          ))}
                         </select>
                       </div>
                       <div className="pt-6">
@@ -459,16 +530,30 @@ export default function WalletPage() {
                       </div>
                       <div className="space-y-2">
                         <Label>To</Label>
-                        <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                          <option>Live Trading</option>
+                        <select 
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          value={transferTo}
+                          onChange={(e) => setTransferTo(e.target.value)}
+                          data-testid="select-transfer-to"
+                        >
+                          {balances.map((b: any) => (
+                            <option key={b.type} value={b.type}>{BALANCE_LABELS[b.type] || b.type}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
                     <div className="space-y-2">
                       <Label>Amount (USD)</Label>
-                      <Input type="number" placeholder="0.00" />
+                      <Input type="number" placeholder="0.00" value={transferAmount} onChange={(e) => setTransferAmount(e.target.value)} data-testid="input-transfer-amount" />
                     </div>
-                    <Button className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg">Instant Transfer</Button>
+                    <Button 
+                      className="w-full h-14 bg-primary text-primary-foreground font-bold text-lg rounded-xl shadow-lg"
+                      onClick={() => transferMutation.mutate()}
+                      disabled={transferMutation.isPending || !transferAmount}
+                      data-testid="button-instant-transfer"
+                    >
+                      {transferMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Transferring...</> : "Instant Transfer"}
+                    </Button>
                   </div>
                 </TabsContent>
               </Tabs>
@@ -483,35 +568,58 @@ export default function WalletPage() {
               <Button variant="ghost" size="sm" className="text-xs text-primary font-bold">View All</Button>
             </CardHeader>
             <CardContent className="p-0">
-              {RECENT_TRANSACTIONS.map((tx, i) => (
-                <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== RECENT_TRANSACTIONS.length - 1 ? 'border-b border-border/40' : ''}`}>
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg border border-border/50 ${
-                      tx.type === 'Deposit' ? 'bg-success/5 text-success' : 
-                      tx.type === 'Withdrawal' ? 'bg-destructive/5 text-destructive' : 
-                      'bg-primary/5 text-primary'
-                    }`}>
-                      {tx.type === 'Deposit' ? <Plus className="w-4 h-4" /> : 
-                       tx.type === 'Withdrawal' ? <ArrowUpRight className="w-4 h-4" /> :
-                       <RefreshCw className="w-4 h-4" />}
+              {txLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between p-4 border-b border-border/40">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-8 w-8 rounded-lg" />
+                      <div className="space-y-1">
+                        <Skeleton className="h-4 w-16" />
+                        <Skeleton className="h-3 w-20" />
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-bold text-sm tracking-tight">{tx.type}</div>
-                      <div className="text-[10px] text-muted-foreground uppercase font-semibold">{tx.date}</div>
-                    </div>
+                    <Skeleton className="h-4 w-20" />
                   </div>
-                  <div className="text-right">
-                    <div className={`font-bold text-sm ${tx.amount > 0 ? 'text-success' : 'text-foreground'}`}>
-                      {tx.amount > 0 ? '+' : ''}{tx.amount.toLocaleString()} USD
+                ))
+              ) : transactions.length === 0 ? (
+                <div className="p-6 text-center text-muted-foreground text-sm">No recent activity</div>
+              ) : (
+                transactions.slice(0, 5).map((tx: any, i: number) => {
+                  const amount = parseFloat(tx.amount || "0");
+                  const typeDisplay = tx.type?.charAt(0).toUpperCase() + tx.type?.slice(1);
+                  const statusDisplay = tx.status?.charAt(0).toUpperCase() + tx.status?.slice(1);
+                  const date = tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : "N/A";
+                  return (
+                    <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== Math.min(transactions.length, 5) - 1 ? 'border-b border-border/40' : ''}`} data-testid={`row-activity-${tx.id}`}>
+                      <div className="flex items-center gap-3">
+                        <div className={`p-2 rounded-lg border border-border/50 ${
+                          tx.type === 'deposit' ? 'bg-success/5 text-success' : 
+                          tx.type === 'withdrawal' ? 'bg-destructive/5 text-destructive' : 
+                          'bg-primary/5 text-primary'
+                        }`}>
+                          {tx.type === 'deposit' ? <Plus className="w-4 h-4" /> : 
+                           tx.type === 'withdrawal' ? <ArrowUpRight className="w-4 h-4" /> :
+                           <RefreshCw className="w-4 h-4" />}
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm tracking-tight">{typeDisplay}</div>
+                          <div className="text-[10px] text-muted-foreground uppercase font-semibold">{date}</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className={`font-bold text-sm ${amount > 0 ? 'text-success' : 'text-foreground'}`}>
+                          {amount > 0 ? '+' : ''}{amount.toLocaleString()} USD
+                        </div>
+                        <div className={`text-[10px] uppercase tracking-widest font-bold ${
+                          statusDisplay === 'Completed' ? 'text-success' : 'text-muted-foreground'
+                        }`}>
+                          {statusDisplay}
+                        </div>
+                      </div>
                     </div>
-                    <div className={`text-[10px] uppercase tracking-widest font-bold ${
-                      tx.status === 'Completed' ? 'text-success' : 'text-muted-foreground'
-                    }`}>
-                      {tx.status}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                  );
+                })
+              )}
             </CardContent>
           </Card>
         </div>

@@ -3,80 +3,142 @@ import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
-import { BALANCES, RECENT_TRANSACTIONS, TRADING_HISTORY } from "@/lib/mock-data";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap, ShieldCheck, PieChart } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
+import { useQuery } from "@tanstack/react-query";
+
+const BALANCE_LABELS: Record<string, string> = {
+  wallet: "Wallet Balance",
+  live: "Live Trading",
+  copy: "Copy Trading",
+  bot: "AI Bot Balance",
+};
+
+const getBalanceIcon = (type: string) => {
+  switch (type) {
+    case 'wallet': return Wallet;
+    case 'live': return TrendingUp;
+    case 'copy': return Copy;
+    case 'bot': return Bot;
+    default: return Bot;
+  }
+};
 
 export default function Dashboard() {
   const { toast } = useToast();
+  const { user } = useAuth();
+
+  const { data: balances = [], isLoading: balancesLoading } = useQuery<any[]>({
+    queryKey: ["/api/user/balances"],
+  });
+
+  const { data: trades = [], isLoading: tradesLoading } = useQuery<any[]>({
+    queryKey: ["/api/trading/history"],
+  });
+
+  const { data: transactions = [], isLoading: transactionsLoading } = useQuery<any[]>({
+    queryKey: ["/api/finance/transactions"],
+  });
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      toast({
-        title: "Welcome back, Alex",
-        description: "Successfully logged in to AlphaTradeFX.",
-        duration: 3000,
-      });
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  // Map balance types to specific icons for dashboard
-  const getBalanceIcon = (id: string) => {
-    switch (id) {
-      case 'wallet': return Wallet;
-      case 'live': return TrendingUp;
-      case 'copy': return Copy;
-      case 'bot': return Bot;
-      default: return Bot;
+    if (user) {
+      const timer = setTimeout(() => {
+        toast({
+          title: `Welcome back, ${user.firstName}`,
+          description: "Successfully logged in to AlphaTradeFX.",
+          duration: 3000,
+        });
+      }, 500);
+      return () => clearTimeout(timer);
     }
-  };
+  }, []);
+
+  const mappedBalances = balances.map((b: any) => ({
+    id: b.type,
+    label: BALANCE_LABELS[b.type] || b.type,
+    amount: parseFloat(b.amount) || 0,
+    currency: b.currency || "USD",
+  }));
+
+  const mappedTrades = trades.map((t: any) => ({
+    id: t.id,
+    symbol: t.symbol,
+    side: t.side ? t.side.charAt(0).toUpperCase() + t.side.slice(1) : '',
+    lot: parseFloat(t.lotSize) || 0,
+    pnl: parseFloat(t.pnl) || 0,
+    date: t.closedAt ? new Date(t.closedAt).toLocaleDateString() : (t.openedAt ? new Date(t.openedAt).toLocaleDateString() : ''),
+  }));
+
+  const mappedTransactions = transactions.map((tx: any) => ({
+    id: tx.id,
+    type: tx.type ? tx.type.charAt(0).toUpperCase() + tx.type.slice(1) : '',
+    amount: parseFloat(tx.amount) || 0,
+    status: tx.status ? tx.status.charAt(0).toUpperCase() + tx.status.slice(1) : '',
+    date: tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : '',
+  }));
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
       {/* Balance Cards Carousel */}
       <Carousel className="w-full">
         <CarouselContent className="-ml-4">
-          {BALANCES.map((balance) => {
-            const Icon = getBalanceIcon(balance.id);
-            return (
-              <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
-                <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-                  <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group">
-                    {/* Background Gradient for all modes */}
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
-                    
-                    <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
-                      <Icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
-                    </div>
-                    
-                    <CardHeader className="pb-2 relative z-10">
-                      <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
-                        <Icon className="w-3.5 h-3.5 text-white" />
-                        {balance.label}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="relative z-10">
-                      <div className="text-2xl font-display font-bold tracking-tight text-white">
-                        ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </div>
-                      {balance.id !== 'wallet' ? (
-                        <div className={`text-xs mt-2 flex items-center font-medium ${balance.change >= 0 ? 'text-white' : 'text-red-200'}`}>
-                          {balance.change >= 0 ? '+' : ''}{balance.change.toFixed(2)} USD
-                          <span className="text-white/60 ml-1 font-normal italic">last 24h PNL</span>
-                        </div>
-                      ) : (
-                        <div className="text-xs mt-2 text-white/60 font-medium italic">
-                          Available Funds
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                </motion.div>
+          {balancesLoading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <CarouselItem key={i} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
+                <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative">
+                  <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
+                  <CardHeader className="pb-2 relative z-10">
+                    <Skeleton className="h-4 w-24 bg-white/20" />
+                  </CardHeader>
+                  <CardContent className="relative z-10">
+                    <Skeleton className="h-8 w-32 bg-white/20" />
+                    <Skeleton className="h-3 w-20 mt-2 bg-white/20" />
+                  </CardContent>
+                </Card>
               </CarouselItem>
-            );
-          })}
+            ))
+          ) : (
+            mappedBalances.map((balance) => {
+              const Icon = getBalanceIcon(balance.id);
+              return (
+                <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
+                  <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
+                    <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group">
+                      <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
+                      
+                      <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
+                        <Icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
+                      </div>
+                      
+                      <CardHeader className="pb-2 relative z-10">
+                        <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
+                          <Icon className="w-3.5 h-3.5 text-white" />
+                          {balance.label}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="relative z-10">
+                        <div className="text-2xl font-display font-bold tracking-tight text-white">
+                          ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </div>
+                        {balance.id !== 'wallet' ? (
+                          <div className="text-xs mt-2 text-white/60 font-medium italic">
+                            Trading Account
+                          </div>
+                        ) : (
+                          <div className="text-xs mt-2 text-white/60 font-medium italic">
+                            Available Funds
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                </CarouselItem>
+              );
+            })
+          )}
         </CarouselContent>
       </Carousel>
 
@@ -120,28 +182,45 @@ export default function Dashboard() {
 
           <Card className="border-border/40 bg-card/50">
             <CardContent className="p-0">
-              {TRADING_HISTORY.slice(0, 4).map((trade, i) => (
-                <div key={trade.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== TRADING_HISTORY.slice(0, 4).length - 1 ? 'border-b border-border/40' : ''}`}>
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs ${
-                      trade.side === 'Buy' ? 'bg-success/10 text-success border border-success/20' : 'bg-destructive/10 text-destructive border border-destructive/20'
-                    }`}>
-                      {trade.symbol.substring(0, 2)}
+              {tradesLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className={`flex items-center justify-between p-4 ${i !== 2 ? 'border-b border-border/40' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-10 h-10 rounded-xl" />
+                      <div>
+                        <Skeleton className="h-4 w-16 mb-1" />
+                        <Skeleton className="h-3 w-24" />
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-bold text-sm tracking-tight">{trade.symbol}</div>
-                      <div className="text-[10px] text-muted-foreground uppercase font-semibold">{trade.side} • {trade.lot} Lots</div>
+                    <div className="text-right">
+                      <Skeleton className="h-4 w-16 mb-1" />
+                      <Skeleton className="h-3 w-20" />
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className={`font-bold text-sm ${trade.pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
-                      {trade.pnl >= 0 ? '+' : ''}{trade.pnl.toFixed(2)} USD
+                ))
+              ) : mappedTrades.length > 0 ? (
+                mappedTrades.slice(0, 4).map((trade, i) => (
+                  <div key={trade.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== mappedTrades.slice(0, 4).length - 1 ? 'border-b border-border/40' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs ${
+                        trade.side === 'Buy' ? 'bg-success/10 text-success border border-success/20' : 'bg-destructive/10 text-destructive border border-destructive/20'
+                      }`}>
+                        {trade.symbol.substring(0, 2)}
+                      </div>
+                      <div>
+                        <div className="font-bold text-sm tracking-tight">{trade.symbol}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase font-semibold">{trade.side} • {trade.lot} Lots</div>
+                      </div>
                     </div>
-                    <div className="text-[10px] text-muted-foreground">{trade.date}</div>
+                    <div className="text-right">
+                      <div className={`font-bold text-sm ${trade.pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        {trade.pnl >= 0 ? '+' : ''}{trade.pnl.toFixed(2)} USD
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">{trade.date}</div>
+                    </div>
                   </div>
-                </div>
-              ))}
-              {TRADING_HISTORY.length === 0 && (
+                ))
+              ) : (
                 <div className="p-8 text-center text-muted-foreground text-sm">No recent trades found.</div>
               )}
             </CardContent>
@@ -159,33 +238,53 @@ export default function Dashboard() {
 
           <Card className="border-border/40 bg-card/50">
             <CardContent className="p-0">
-              {RECENT_TRANSACTIONS.map((tx, i) => (
-                <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== RECENT_TRANSACTIONS.length - 1 ? 'border-b border-border/40' : ''}`}>
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center border border-border/50 ${
-                      tx.type === 'Deposit' ? 'bg-success/5 text-success' : 
-                      tx.type === 'Withdrawal' ? 'bg-destructive/5 text-destructive' : 
-                      'bg-primary/5 text-primary'
-                    }`}>
-                      {tx.type === 'Deposit' ? <Plus className="w-5 h-5" /> : 
-                       tx.type === 'Withdrawal' ? <ArrowUpRight className="w-5 h-5 rotate-90" /> :
-                       <TrendingUp className="w-5 h-5" />}
+              {transactionsLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className={`flex items-center justify-between p-4 ${i !== 2 ? 'border-b border-border/40' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-10 h-10 rounded-xl" />
+                      <div>
+                        <Skeleton className="h-4 w-16 mb-1" />
+                        <Skeleton className="h-3 w-24" />
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-bold text-sm tracking-tight">{tx.type}</div>
-                      <div className="text-[10px] text-muted-foreground uppercase font-semibold">{tx.date}</div>
+                    <div className="text-right">
+                      <Skeleton className="h-4 w-16 mb-1" />
+                      <Skeleton className="h-3 w-20" />
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className={`font-bold text-sm ${tx.amount > 0 ? 'text-success' : 'text-foreground'}`}>
-                      {tx.amount > 0 ? '+' : ''}{tx.amount.toLocaleString()} USD
+                ))
+              ) : mappedTransactions.length > 0 ? (
+                mappedTransactions.map((tx, i) => (
+                  <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== mappedTransactions.length - 1 ? 'border-b border-border/40' : ''}`}>
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center border border-border/50 ${
+                        tx.type === 'Deposit' ? 'bg-success/5 text-success' : 
+                        tx.type === 'Withdrawal' ? 'bg-destructive/5 text-destructive' : 
+                        'bg-primary/5 text-primary'
+                      }`}>
+                        {tx.type === 'Deposit' ? <Plus className="w-5 h-5" /> : 
+                         tx.type === 'Withdrawal' ? <ArrowUpRight className="w-5 h-5 rotate-90" /> :
+                         <TrendingUp className="w-5 h-5" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-sm tracking-tight">{tx.type}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase font-semibold">{tx.date}</div>
+                      </div>
                     </div>
-                    <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
-                      {tx.status}
+                    <div className="text-right">
+                      <div className={`font-bold text-sm ${tx.amount > 0 ? 'text-success' : 'text-foreground'}`}>
+                        {tx.amount > 0 ? '+' : ''}{tx.amount.toLocaleString()} USD
+                      </div>
+                      <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+                        {tx.status}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))
+              ) : (
+                <div className="p-8 text-center text-muted-foreground text-sm">No transactions found.</div>
+              )}
             </CardContent>
           </Card>
         </div>

@@ -1,9 +1,50 @@
+import { useAuth } from "@/lib/auth";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Upload, Shield, AlertCircle, FileText } from "lucide-react";
+import { CheckCircle2, Upload, Shield, AlertCircle, FileText, Loader2, Clock } from "lucide-react";
 
 export default function KYCPage() {
+  const { user, refreshUser } = useAuth();
+  const { toast } = useToast();
+
+  const kycStatus = user?.kycStatus || "not_submitted";
+
+  const submitKycMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/user/kyc", { documentUrl: "pending-review" }),
+    onSuccess: async () => {
+      toast({ title: "Documents Submitted", description: "Your KYC documents are being reviewed." });
+      await refreshUser();
+    },
+    onError: (err: any) => {
+      toast({ variant: "destructive", title: "Submission Failed", description: err.message });
+    },
+  });
+
+  const getStatusBadge = () => {
+    switch (kycStatus) {
+      case "approved":
+        return <Badge variant="default" className="bg-success text-white border-none px-4 py-1">Verified</Badge>;
+      case "pending":
+        return <Badge variant="default" className="bg-warning text-white border-none px-4 py-1">Pending Review</Badge>;
+      default:
+        return <Badge variant="default" className="bg-muted text-muted-foreground border-none px-4 py-1">Not Submitted</Badge>;
+    }
+  };
+
+  const getStepStatus = (step: "email" | "identity" | "address") => {
+    if (kycStatus === "approved") return "completed";
+    if (kycStatus === "pending") {
+      if (step === "email" || step === "identity") return "completed";
+      return "pending";
+    }
+    if (step === "email") return "completed";
+    return "incomplete";
+  };
+
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-4xl mx-auto">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -11,9 +52,7 @@ export default function KYCPage() {
           <h1 className="text-3xl font-display font-bold">Identity Verification</h1>
           <p className="text-muted-foreground">Complete KYC to unlock full trading features and higher limits</p>
         </div>
-        <Badge variant="default" className="bg-success text-white border-none px-4 py-1">
-          Level 2 Verified
-        </Badge>
+        {getStatusBadge()}
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">
@@ -33,39 +72,72 @@ export default function KYCPage() {
                   </div>
                   <div className="space-y-1">
                     <h3 className="font-bold">Email Verification</h3>
-                    <p className="text-xs text-muted-foreground">Verified on Jan 12, 2024</p>
+                    <p className="text-xs text-muted-foreground">Verified</p>
                   </div>
                 </div>
 
                 <div className="flex gap-4">
-                  <div className="z-10 h-8 w-8 rounded-full bg-success flex items-center justify-center text-white ring-4 ring-background">
-                    <CheckCircle2 className="w-5 h-5" />
+                  <div className={`z-10 h-8 w-8 rounded-full flex items-center justify-center text-white ring-4 ring-background ${
+                    getStepStatus("identity") === "completed" ? "bg-success" : 
+                    getStepStatus("identity") === "pending" ? "bg-warning" : "bg-muted"
+                  }`}>
+                    {getStepStatus("identity") === "completed" ? <CheckCircle2 className="w-5 h-5" /> : 
+                     getStepStatus("identity") === "pending" ? <Clock className="w-5 h-5" /> :
+                     <Upload className="w-5 h-5" />}
                   </div>
                   <div className="space-y-1">
                     <h3 className="font-bold">Identity Document</h3>
-                    <p className="text-xs text-muted-foreground">Passport uploaded and verified</p>
+                    <p className="text-xs text-muted-foreground">
+                      {getStepStatus("identity") === "completed" ? "Passport uploaded and verified" : 
+                       getStepStatus("identity") === "pending" ? "Under review" : "Upload required"}
+                    </p>
                   </div>
                 </div>
 
                 <div className="flex gap-4">
-                  <div className="z-10 h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white ring-4 ring-background">
-                    <Upload className="w-5 h-5" />
+                  <div className={`z-10 h-8 w-8 rounded-full flex items-center justify-center text-white ring-4 ring-background ${
+                    getStepStatus("address") === "completed" ? "bg-success" : 
+                    getStepStatus("address") === "pending" ? "bg-warning" : "bg-primary"
+                  }`}>
+                    {getStepStatus("address") === "completed" ? <CheckCircle2 className="w-5 h-5" /> : 
+                     getStepStatus("address") === "pending" ? <Clock className="w-5 h-5" /> :
+                     <Upload className="w-5 h-5" />}
                   </div>
                   <div className="space-y-3 flex-1">
                     <h3 className="font-bold">Address Verification</h3>
-                    <p className="text-xs text-muted-foreground">Upload a utility bill or bank statement from the last 3 months</p>
-                    <div className="border-2 border-dashed border-border/50 rounded-xl p-8 text-center bg-muted/20 hover:bg-muted/30 transition-colors cursor-pointer group">
-                      <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                        <FileText className="w-6 h-6 text-primary" />
+                    {kycStatus === "approved" ? (
+                      <p className="text-xs text-muted-foreground">Address verified</p>
+                    ) : kycStatus === "pending" ? (
+                      <div className="bg-warning/10 p-4 rounded-xl border border-warning/20 flex items-center gap-3">
+                        <Clock className="w-5 h-5 text-warning" />
+                        <p className="text-sm text-warning">Your documents are being reviewed. This usually takes 1-3 business days.</p>
                       </div>
-                      <p className="text-sm font-medium">Click or drag files to upload</p>
-                      <p className="text-xs text-muted-foreground mt-1">PDF, JPG or PNG up to 10MB</p>
-                    </div>
+                    ) : (
+                      <>
+                        <p className="text-xs text-muted-foreground">Upload a utility bill or bank statement from the last 3 months</p>
+                        <div className="border-2 border-dashed border-border/50 rounded-xl p-8 text-center bg-muted/20 hover:bg-muted/30 transition-colors cursor-pointer group">
+                          <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                            <FileText className="w-6 h-6 text-primary" />
+                          </div>
+                          <p className="text-sm font-medium">Click or drag files to upload</p>
+                          <p className="text-xs text-muted-foreground mt-1">PDF, JPG or PNG up to 10MB</p>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
-            <Button className="w-full mt-4 h-12">Submit Documents</Button>
+            {kycStatus === "not_submitted" && (
+              <Button 
+                className="w-full mt-4 h-12"
+                onClick={() => submitKycMutation.mutate()}
+                disabled={submitKycMutation.isPending}
+                data-testid="button-submit-kyc"
+              >
+                {submitKycMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Submitting...</> : "Submit Documents"}
+              </Button>
+            )}
           </CardContent>
         </Card>
 
