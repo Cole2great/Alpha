@@ -1,16 +1,1269 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer } from "ws";
 import { storage } from "./storage";
+import {
+  authMiddleware,
+  adminMiddleware,
+  generateAccessToken,
+  generateRefreshToken,
+  verifyRefreshToken,
+} from "./auth";
+import bcrypt from "bcryptjs";
+import Decimal from "decimal.js";
+import {
+  insertUserSchema,
+  insertInstrumentSchema,
+  insertCopyTraderSchema,
+  insertAiBotSchema,
+} from "@shared/schema";
+import { z } from "zod";
+
+async function fetchPrice(symbol: string): Promise<number> {
+  try {
+    const apiKey = process.env.TWELVEDATA_API_KEY;
+    if (!apiKey) throw new Error("No API key");
+    const res = await fetch(
+      `https://api.twelvedata.com/price?symbol=${symbol}&apikey=${apiKey}`
+    );
+    const data = await res.json();
+    if (data.price) return parseFloat(data.price);
+    throw new Error("No price in response");
+  } catch {
+    const instrument = await storage.getInstrumentBySymbol(symbol);
+    const base = instrument?.contractSize ? parseFloat(instrument.contractSize) : 100;
+    return base * (1 + (Math.random() - 0.5) * 0.01);
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // ─── AUTH ROUTES ───────────────────────────────────────────────
+
+  app.post("/api/auth/signup", async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        email: z.string().email(),
+        password: z.string().min(6),
+        firstName: z.string().min(1),
+        lastName: z.string().min(1),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input", errors: parsed.error.errors });
+      }
+      const { email, password, firstName, lastName } = parsed.data;
+
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(400).json({ message: "Email already exists" });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({
+        email,
+        password: hashedPassword,
+        firstName,
+        lastName,
+      });
+
+      await storage.initializeBalances(user.id);
+
+      const accessToken = generateAccessToken(user.id);
+      const refreshToken = generateRefreshToken(user.id);
+
+      await storage.createRefreshToken({
+        userId: user.id,
+        token: refreshToken,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      });
+
+      await storage.createNotification({
+        userId: user.id,
+        title: "Welcome to AlphaTradeFX",
+        message: "Your account has been created successfully. Start trading now!",
+        type: "info",
+      });
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.status(201).json({ user: userWithoutPassword, accessToken, refreshToken });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        email: z.string().email(),
+        password: z.string(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input" });
+      }
+      const { email, password } = parsed.data;
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      const validPassword = await bcrypt.compare(password, user.password);
+      if (!validPassword) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      if (!user.isActive) {
+        return res.status(403).json({ message: "Account deactivated" });
+      }
+
+      const accessToken = generateAccessToken(user.id);
+      const refreshToken = generateRefreshToken(user.id);
+
+      await storage.createRefreshToken({
+        userId: user.id,
+        token: refreshToken,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      });
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({ user: userWithoutPassword, accessToken, refreshToken });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/auth/refresh", async (req: Request, res: Response) => {
+    try {
+      const { refreshToken } = req.body;
+      if (!refreshToken) {
+        return res.status(401).json({ message: "Refresh token required" });
+      }
+
+      const decoded = verifyRefreshToken(refreshToken);
+      if (!decoded) {
+        return res.status(401).json({ message: "Invalid refresh token" });
+      }
+
+      const storedToken = await storage.getRefreshToken(refreshToken);
+      if (!storedToken) {
+        return res.status(401).json({ message: "Refresh token not found" });
+      }
+
+      if (new Date(storedToken.expiresAt) < new Date()) {
+        await storage.deleteRefreshToken(refreshToken);
+        return res.status(401).json({ message: "Refresh token expired" });
+      }
+
+      await storage.deleteRefreshToken(refreshToken);
+
+      const newAccessToken = generateAccessToken(decoded.userId);
+      const newRefreshToken = generateRefreshToken(decoded.userId);
+
+      await storage.createRefreshToken({
+        userId: decoded.userId,
+        token: newRefreshToken,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      });
+
+      res.json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/auth/logout", async (req: Request, res: Response) => {
+    try {
+      const { refreshToken } = req.body;
+      if (refreshToken) {
+        await storage.deleteRefreshToken(refreshToken);
+      }
+      res.json({ message: "Logged out" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── USER ROUTES ───────────────────────────────────────────────
+
+  app.get("/api/user/profile", authMiddleware, async (req: Request, res: Response) => {
+    res.json(req.user);
+  });
+
+  app.patch("/api/user/profile", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { firstName, lastName, phone, country } = req.body;
+      const updated = await storage.updateUser(req.user.id, {
+        firstName,
+        lastName,
+        phone,
+        country,
+      });
+      if (!updated) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const { password: _, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/user/balances", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const userBalances = await storage.getBalances(req.user.id);
+      res.json(userBalances);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/user/notifications", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const notifs = await storage.getNotifications(req.user.id);
+      res.json(notifs);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/user/notifications/:id/read", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      await storage.markNotificationRead(parseInt(req.params.id));
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/user/notifications/read-all", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      await storage.markAllNotificationsRead(req.user.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/user/kyc", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { documentUrl } = req.body;
+      if (!documentUrl) {
+        return res.status(400).json({ message: "Document URL required" });
+      }
+      const updated = await storage.updateUser(req.user.id, {
+        kycStatus: "pending",
+        kycDocumentUrl: documentUrl,
+      });
+      if (!updated) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "KYC Submitted",
+        message: "Your KYC documents have been submitted for review.",
+        type: "info",
+      });
+
+      const { password: _, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── INSTRUMENT / MARKET ROUTES ────────────────────────────────
+
+  app.get("/api/instruments", authMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const list = await storage.getInstruments();
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/instruments/:symbol", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const instrument = await storage.getInstrumentBySymbol(req.params.symbol);
+      if (!instrument) {
+        return res.status(404).json({ message: "Instrument not found" });
+      }
+      res.json(instrument);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/prices/:symbol", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const symbol = req.params.symbol;
+      const price = await fetchPrice(symbol);
+      res.json({ symbol, price });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── TRADING ROUTES ────────────────────────────────────────────
+
+  app.post("/api/trading/open", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        symbol: z.string(),
+        side: z.enum(["buy", "sell"]),
+        lotSize: z.number().positive(),
+        stopLoss: z.number().optional(),
+        takeProfit: z.number().optional(),
+        accountType: z.enum(["live", "copy", "bot"]),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input", errors: parsed.error.errors });
+      }
+      const { symbol, side, lotSize, stopLoss, takeProfit, accountType } = parsed.data;
+
+      const instrument = await storage.getInstrumentBySymbol(symbol);
+      if (!instrument) {
+        return res.status(404).json({ message: "Instrument not found" });
+      }
+
+      const currentPrice = await fetchPrice(symbol);
+      const contractSize = new Decimal(instrument.contractSize || "100000");
+      const leverage = new Decimal("1000");
+      const margin = new Decimal(lotSize).mul(contractSize).mul(currentPrice).div(leverage);
+
+      const balance = await storage.getBalance(req.user.id, accountType);
+      if (!balance || new Decimal(balance.amount).lt(margin)) {
+        return res.status(400).json({ message: "Insufficient balance" });
+      }
+
+      const newBalance = new Decimal(balance.amount).minus(margin).toString();
+      await storage.updateBalance(req.user.id, accountType, newBalance);
+
+      const position = await storage.createPosition({
+        userId: req.user.id,
+        instrumentId: instrument.id,
+        symbol,
+        side,
+        lotSize: lotSize.toString(),
+        entryPrice: currentPrice.toString(),
+        currentPrice: currentPrice.toString(),
+        stopLoss: stopLoss?.toString(),
+        takeProfit: takeProfit?.toString(),
+        status: "open",
+        accountType,
+      });
+
+      await storage.createTransaction({
+        userId: req.user.id,
+        type: "margin",
+        amount: margin.toString(),
+        balanceType: accountType,
+        status: "completed",
+        description: `Margin for ${side} ${lotSize} ${symbol}`,
+      });
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Position Opened",
+        message: `${side.toUpperCase()} ${lotSize} ${symbol} at ${currentPrice}`,
+        type: "trade",
+      });
+
+      res.status(201).json(position);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/trading/close/:positionId", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const positionId = parseInt(req.params.positionId);
+      const position = await storage.getPosition(positionId);
+      if (!position) {
+        return res.status(404).json({ message: "Position not found" });
+      }
+      if (position.userId !== req.user.id) {
+        return res.status(403).json({ message: "Not your position" });
+      }
+      if (position.status !== "open") {
+        return res.status(400).json({ message: "Position already closed" });
+      }
+
+      const exitPrice = await fetchPrice(position.symbol);
+      const instrument = await storage.getInstrument(position.instrumentId);
+      const contractSize = new Decimal(instrument?.contractSize || "100000");
+      const lotSize = new Decimal(position.lotSize);
+      const entryPrice = new Decimal(position.entryPrice);
+      const exitPriceDecimal = new Decimal(exitPrice);
+
+      let pnl: Decimal;
+      if (position.side === "buy") {
+        pnl = exitPriceDecimal.minus(entryPrice).mul(lotSize).mul(contractSize);
+      } else {
+        pnl = entryPrice.minus(exitPriceDecimal).mul(lotSize).mul(contractSize);
+      }
+
+      const closedPosition = await storage.updatePosition(positionId, {
+        status: "closed",
+        closedAt: new Date(),
+        pnl: pnl.toString(),
+        currentPrice: exitPrice.toString(),
+      });
+
+      await storage.createTrade({
+        userId: req.user.id,
+        positionId,
+        symbol: position.symbol,
+        side: position.side,
+        lotSize: position.lotSize,
+        entryPrice: position.entryPrice,
+        exitPrice: exitPrice.toString(),
+        pnl: pnl.toString(),
+        accountType: position.accountType,
+        openedAt: position.openedAt,
+        closedAt: new Date(),
+      });
+
+      const leverage = new Decimal("1000");
+      const margin = lotSize.mul(contractSize).mul(entryPrice).div(leverage);
+      const balance = await storage.getBalance(req.user.id, position.accountType);
+      if (balance) {
+        const newBalance = new Decimal(balance.amount).plus(margin).plus(pnl).toString();
+        await storage.updateBalance(req.user.id, position.accountType, newBalance);
+      }
+
+      await storage.createTransaction({
+        userId: req.user.id,
+        type: "pnl",
+        amount: pnl.toString(),
+        balanceType: position.accountType,
+        status: "completed",
+        description: `PnL for ${position.side} ${position.lotSize} ${position.symbol}`,
+      });
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Position Closed",
+        message: `${position.side.toUpperCase()} ${position.lotSize} ${position.symbol} closed. PnL: ${pnl.toFixed(2)}`,
+        type: "trade",
+      });
+
+      res.json(closedPosition);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/trading/positions", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const list = await storage.getPositions(req.user.id, status);
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/trading/positions/:accountType", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const list = await storage.getPositionsByAccount(req.user.id, req.params.accountType);
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/trading/history", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const list = await storage.getTrades(req.user.id);
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── FINANCE ROUTES ────────────────────────────────────────────
+
+  app.post("/api/finance/deposit", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { amount, method } = req.body;
+      if (!amount || new Decimal(amount).lte(0)) {
+        return res.status(400).json({ message: "Invalid amount" });
+      }
+
+      const transaction = await storage.createTransaction({
+        userId: req.user.id,
+        type: "deposit",
+        amount: new Decimal(amount).toString(),
+        balanceType: "wallet",
+        status: "pending",
+        description: method ? `Deposit via ${method}` : "Deposit request",
+      });
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Deposit Request",
+        message: "Deposit request submitted",
+        type: "finance",
+      });
+
+      res.status(201).json(transaction);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/finance/withdraw", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { amount, method } = req.body;
+      if (!amount || new Decimal(amount).lte(0)) {
+        return res.status(400).json({ message: "Invalid amount" });
+      }
+
+      const balance = await storage.getBalance(req.user.id, "wallet");
+      if (!balance || new Decimal(balance.amount).lt(new Decimal(amount))) {
+        return res.status(400).json({ message: "Insufficient balance" });
+      }
+
+      const transaction = await storage.createTransaction({
+        userId: req.user.id,
+        type: "withdrawal",
+        amount: new Decimal(amount).toString(),
+        balanceType: "wallet",
+        status: "pending",
+        description: method ? `Withdrawal via ${method}` : "Withdrawal request",
+      });
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Withdrawal Request",
+        message: "Withdrawal request submitted",
+        type: "finance",
+      });
+
+      res.status(201).json(transaction);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/finance/transfer", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const transferSchema = z.object({
+        from: z.enum(["wallet", "live", "copy", "bot"]),
+        to: z.enum(["wallet", "live", "copy", "bot"]),
+        amount: z.number().positive(),
+      });
+      const parsed = transferSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input" });
+      }
+      const { from, to, amount } = parsed.data;
+
+      if (from === to) {
+        return res.status(400).json({ message: "Cannot transfer to the same account" });
+      }
+
+      const sourceBalance = await storage.getBalance(req.user.id, from);
+      if (!sourceBalance || new Decimal(sourceBalance.amount).lt(new Decimal(amount))) {
+        return res.status(400).json({ message: "Insufficient balance" });
+      }
+
+      const destBalance = await storage.getBalance(req.user.id, to);
+
+      const newSource = new Decimal(sourceBalance.amount).minus(amount).toString();
+      await storage.updateBalance(req.user.id, from, newSource);
+
+      const newDest = new Decimal(destBalance?.amount || "0").plus(amount).toString();
+      await storage.updateBalance(req.user.id, to, newDest);
+
+      await storage.createTransaction({
+        userId: req.user.id,
+        type: "transfer_out",
+        amount: new Decimal(amount).toString(),
+        balanceType: from,
+        status: "completed",
+        description: `Transfer from ${from} to ${to}`,
+      });
+
+      await storage.createTransaction({
+        userId: req.user.id,
+        type: "transfer_in",
+        amount: new Decimal(amount).toString(),
+        balanceType: to,
+        status: "completed",
+        description: `Transfer from ${from} to ${to}`,
+      });
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Transfer Complete",
+        message: `Transferred $${amount} from ${from} to ${to}`,
+        type: "finance",
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/finance/transactions", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const list = await storage.getTransactions(req.user.id);
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── COPY TRADING ROUTES ───────────────────────────────────────
+
+  app.get("/api/copy-trading/traders", authMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const traders = await storage.getCopyTraders();
+      res.json(traders);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/copy-trading/traders/:id", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const trader = await storage.getCopyTrader(parseInt(req.params.id));
+      if (!trader) {
+        return res.status(404).json({ message: "Trader not found" });
+      }
+      res.json(trader);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/copy-trading/subscribe", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { traderId, amount } = req.body;
+      if (!traderId || !amount || new Decimal(amount).lte(0)) {
+        return res.status(400).json({ message: "Invalid input" });
+      }
+
+      const balance = await storage.getBalance(req.user.id, "copy");
+      if (!balance || new Decimal(balance.amount).lt(new Decimal(amount))) {
+        return res.status(400).json({ message: "Insufficient copy balance" });
+      }
+
+      const newBalance = new Decimal(balance.amount).minus(amount).toString();
+      await storage.updateBalance(req.user.id, "copy", newBalance);
+
+      const subscription = await storage.createCopySubscription({
+        userId: req.user.id,
+        traderId,
+        allocatedAmount: new Decimal(amount).toString(),
+      });
+
+      const trader = await storage.getCopyTrader(traderId);
+      if (trader) {
+        await storage.updateCopyTrader(traderId, {
+          totalCopiers: (trader.totalCopiers || 0) + 1,
+        });
+      }
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Copy Trading",
+        message: `Subscribed to trader with $${amount}`,
+        type: "info",
+      });
+
+      res.status(201).json(subscription);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/copy-trading/unsubscribe/:id", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const sub = await storage.getCopySubscription(parseInt(req.params.id));
+      if (!sub) {
+        return res.status(404).json({ message: "Subscription not found" });
+      }
+      if (sub.userId !== req.user.id) {
+        return res.status(403).json({ message: "Not your subscription" });
+      }
+
+      await storage.updateCopySubscription(sub.id, { isActive: false });
+
+      const returnAmount = new Decimal(sub.allocatedAmount).plus(new Decimal(sub.currentPnl)).toString();
+      const balance = await storage.getBalance(req.user.id, "copy");
+      if (balance) {
+        const newBalance = new Decimal(balance.amount).plus(returnAmount).toString();
+        await storage.updateBalance(req.user.id, "copy", newBalance);
+      }
+
+      const trader = await storage.getCopyTrader(sub.traderId);
+      if (trader) {
+        await storage.updateCopyTrader(sub.traderId, {
+          totalCopiers: Math.max((trader.totalCopiers || 0) - 1, 0),
+        });
+      }
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Copy Trading",
+        message: "Unsubscribed from copy trader",
+        type: "info",
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/copy-trading/subscriptions", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const subs = await storage.getCopySubscriptions(req.user.id);
+      res.json(subs);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── AI BOT ROUTES ─────────────────────────────────────────────
+
+  app.get("/api/ai-bots", authMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const bots = await storage.getAiBots();
+      res.json(bots);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/ai-bots/:id", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const bot = await storage.getAiBot(parseInt(req.params.id));
+      if (!bot) {
+        return res.status(404).json({ message: "Bot not found" });
+      }
+      res.json(bot);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/ai-bots/subscribe", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { botId, amount } = req.body;
+      if (!botId || !amount || new Decimal(amount).lte(0)) {
+        return res.status(400).json({ message: "Invalid input" });
+      }
+
+      const balance = await storage.getBalance(req.user.id, "bot");
+      if (!balance || new Decimal(balance.amount).lt(new Decimal(amount))) {
+        return res.status(400).json({ message: "Insufficient bot balance" });
+      }
+
+      const newBalance = new Decimal(balance.amount).minus(amount).toString();
+      await storage.updateBalance(req.user.id, "bot", newBalance);
+
+      const subscription = await storage.createBotSubscription({
+        userId: req.user.id,
+        botId,
+        allocatedAmount: new Decimal(amount).toString(),
+      });
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "AI Bot",
+        message: `Subscribed to AI bot with $${amount}`,
+        type: "info",
+      });
+
+      res.status(201).json(subscription);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/ai-bots/unsubscribe/:id", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const sub = await storage.getBotSubscription(parseInt(req.params.id));
+      if (!sub) {
+        return res.status(404).json({ message: "Subscription not found" });
+      }
+      if (sub.userId !== req.user.id) {
+        return res.status(403).json({ message: "Not your subscription" });
+      }
+
+      await storage.updateBotSubscription(sub.id, { isActive: false });
+
+      const returnAmount = new Decimal(sub.allocatedAmount).plus(new Decimal(sub.currentPnl)).toString();
+      const balance = await storage.getBalance(req.user.id, "bot");
+      if (balance) {
+        const newBalance = new Decimal(balance.amount).plus(returnAmount).toString();
+        await storage.updateBalance(req.user.id, "bot", newBalance);
+      }
+
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "AI Bot",
+        message: "Unsubscribed from AI bot",
+        type: "info",
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/ai-bots/subscriptions", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const subs = await storage.getBotSubscriptions(req.user.id);
+      res.json(subs);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── SUPPORT ROUTES ────────────────────────────────────────────
+
+  app.get("/api/support/tickets", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const tickets = await storage.getSupportTickets(req.user.id);
+      res.json(tickets);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/support/tickets", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { subject } = req.body;
+      if (!subject) {
+        return res.status(400).json({ message: "Subject required" });
+      }
+
+      const ticket = await storage.createSupportTicket({
+        userId: req.user.id,
+        subject,
+        status: "open",
+      });
+
+      res.status(201).json(ticket);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/support/tickets/:id/messages", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const ticket = await storage.getSupportTicket(parseInt(req.params.id));
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+      if (ticket.userId !== req.user.id) {
+        return res.status(403).json({ message: "Not your ticket" });
+      }
+      const messages = await storage.getSupportMessages(ticket.id);
+      res.json(messages);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/support/tickets/:id/messages", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const ticket = await storage.getSupportTicket(parseInt(req.params.id));
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+      if (ticket.userId !== req.user.id) {
+        return res.status(403).json({ message: "Not your ticket" });
+      }
+
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ message: "Message required" });
+      }
+
+      const msg = await storage.createSupportMessage({
+        ticketId: ticket.id,
+        userId: req.user.id,
+        message,
+        isAdmin: false,
+      });
+
+      res.status(201).json(msg);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── ADMIN ROUTES ──────────────────────────────────────────────
+
+  app.get("/api/admin/users", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      const usersWithoutPasswords = allUsers.map((u) => {
+        const { password: _, ...rest } = u;
+        return rest;
+      });
+      res.json(usersWithoutPasswords);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/users/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateUser(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const { password: _, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/transactions", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const txns = await storage.getAllTransactions();
+      res.json(txns);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/transactions/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { status } = req.body;
+      const txnId = parseInt(req.params.id);
+
+      const txn = await storage.updateTransaction(txnId, { status });
+      if (!txn) {
+        return res.status(404).json({ message: "Transaction not found" });
+      }
+
+      if (status === "approved") {
+        if (txn.type === "deposit") {
+          const balance = await storage.getBalance(txn.userId, "wallet");
+          if (balance) {
+            const newBalance = new Decimal(balance.amount).plus(new Decimal(txn.amount)).toString();
+            await storage.updateBalance(txn.userId, "wallet", newBalance);
+          }
+        } else if (txn.type === "withdrawal") {
+          const balance = await storage.getBalance(txn.userId, "wallet");
+          if (balance) {
+            const newBalance = new Decimal(balance.amount).minus(new Decimal(txn.amount)).toString();
+            await storage.updateBalance(txn.userId, "wallet", newBalance);
+          }
+        }
+      }
+
+      await storage.createNotification({
+        userId: txn.userId,
+        title: "Transaction Update",
+        message: `Your ${txn.type} of $${txn.amount} has been ${status}`,
+        type: "finance",
+      });
+
+      res.json(txn);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/positions", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const openPositions = await storage.getAllOpenPositions();
+      res.json(openPositions);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/copy-trading/trade", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { traderId, symbol, side, lotSize } = req.body;
+
+      const instrument = await storage.getInstrumentBySymbol(symbol);
+      if (!instrument) {
+        return res.status(404).json({ message: "Instrument not found" });
+      }
+
+      const currentPrice = await fetchPrice(symbol);
+      const subs = await storage.getActiveSubscriptionsForTrader(traderId);
+
+      if (subs.length === 0) {
+        return res.json({ message: "No active subscribers", count: 0 });
+      }
+
+      const totalAllocated = subs.reduce(
+        (sum, s) => sum.plus(new Decimal(s.allocatedAmount)),
+        new Decimal(0)
+      );
+
+      let count = 0;
+      for (const sub of subs) {
+        const proportion = new Decimal(sub.allocatedAmount).div(totalAllocated);
+        const proportionalLot = proportion.mul(lotSize).toDecimalPlaces(2);
+        if (proportionalLot.lte(0)) continue;
+
+        await storage.createPosition({
+          userId: sub.userId,
+          instrumentId: instrument.id,
+          symbol,
+          side,
+          lotSize: proportionalLot.toString(),
+          entryPrice: currentPrice.toString(),
+          currentPrice: currentPrice.toString(),
+          status: "open",
+          accountType: "copy",
+        });
+        count++;
+      }
+
+      res.json({ message: `Created ${count} copy trades`, count });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/ai-bots/trade", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { botId, symbol, side, lotSize } = req.body;
+
+      const instrument = await storage.getInstrumentBySymbol(symbol);
+      if (!instrument) {
+        return res.status(404).json({ message: "Instrument not found" });
+      }
+
+      const currentPrice = await fetchPrice(symbol);
+      const subs = await storage.getActiveSubscriptionsForBot(botId);
+
+      if (subs.length === 0) {
+        return res.json({ message: "No active subscribers", count: 0 });
+      }
+
+      const totalAllocated = subs.reduce(
+        (sum, s) => sum.plus(new Decimal(s.allocatedAmount)),
+        new Decimal(0)
+      );
+
+      let count = 0;
+      for (const sub of subs) {
+        const proportion = new Decimal(sub.allocatedAmount).div(totalAllocated);
+        const proportionalLot = proportion.mul(lotSize).toDecimalPlaces(2);
+        if (proportionalLot.lte(0)) continue;
+
+        await storage.createPosition({
+          userId: sub.userId,
+          instrumentId: instrument.id,
+          symbol,
+          side,
+          lotSize: proportionalLot.toString(),
+          entryPrice: currentPrice.toString(),
+          currentPrice: currentPrice.toString(),
+          status: "open",
+          accountType: "bot",
+        });
+        count++;
+      }
+
+      res.json({ message: `Created ${count} bot trades`, count });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/copy-traders", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const trader = await storage.createCopyTrader(req.body);
+      res.status(201).json(trader);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/copy-traders/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateCopyTrader(parseInt(req.params.id), req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Trader not found" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/ai-bots", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const bot = await storage.createAiBot(req.body);
+      res.status(201).json(bot);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/ai-bots/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateAiBot(parseInt(req.params.id), req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Bot not found" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/support/tickets", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const tickets = await storage.getAllSupportTickets();
+      res.json(tickets);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/support/tickets/:id/messages", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { message } = req.body;
+      if (!message) {
+        return res.status(400).json({ message: "Message required" });
+      }
+
+      const ticketId = parseInt(req.params.id);
+      const msg = await storage.createSupportMessage({
+        ticketId,
+        userId: req.user.id,
+        message,
+        isAdmin: true,
+      });
+
+      await storage.updateSupportTicket(ticketId, { status: "in_progress" });
+
+      res.status(201).json(msg);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/support/tickets/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateSupportTicket(parseInt(req.params.id), req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/instruments", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const instrument = await storage.createInstrument(req.body);
+      res.status(201).json(instrument);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/instruments/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateInstrument(parseInt(req.params.id), req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Instrument not found" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── WEBSOCKET SETUP ───────────────────────────────────────────
+
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+
+  wss.on("connection", (ws) => {
+    ws.on("message", (data) => {
+      try {
+        const msg = JSON.parse(data.toString());
+        if (msg.type === "subscribe") {
+          (ws as any).subscriptions = msg.symbols || [];
+        }
+      } catch {}
+    });
+  });
+
+  let symbolIndex = 0;
+  const priceInterval = setInterval(async () => {
+    try {
+      const allSymbols = new Set<string>();
+      wss.clients.forEach((client) => {
+        const subs = (client as any).subscriptions as string[] | undefined;
+        if (subs) {
+          subs.forEach((s) => allSymbols.add(s));
+        }
+      });
+
+      const symbols = Array.from(allSymbols);
+      if (symbols.length === 0) return;
+
+      const symbol = symbols[symbolIndex % symbols.length];
+      symbolIndex++;
+
+      const price = await fetchPrice(symbol);
+      const timestamp = Date.now();
+
+      wss.clients.forEach((client) => {
+        const subs = (client as any).subscriptions as string[] | undefined;
+        if (subs && subs.includes(symbol) && client.readyState === 1) {
+          client.send(JSON.stringify({ type: "price", symbol, price, timestamp }));
+        }
+      });
+
+      const openPositions = await storage.getAllOpenPositions();
+      for (const pos of openPositions) {
+        if (pos.symbol === symbol) {
+          const contractSize = new Decimal("100000");
+          const lotSize = new Decimal(pos.lotSize);
+          const entryPrice = new Decimal(pos.entryPrice);
+          const currentPrice = new Decimal(price);
+
+          let pnl: Decimal;
+          if (pos.side === "buy") {
+            pnl = currentPrice.minus(entryPrice).mul(lotSize).mul(contractSize);
+          } else {
+            pnl = entryPrice.minus(currentPrice).mul(lotSize).mul(contractSize);
+          }
+
+          await storage.updatePosition(pos.id, {
+            currentPrice: price.toString(),
+            pnl: pnl.toString(),
+          });
+        }
+      }
+    } catch {}
+  }, 5000);
+
+  httpServer.on("close", () => {
+    clearInterval(priceInterval);
+    wss.close();
+  });
 
   return httpServer;
 }
