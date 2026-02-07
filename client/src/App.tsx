@@ -14,6 +14,7 @@ import TraderDetail from "@/pages/trader-detail";
 import AIBots from "@/pages/ai-bots";
 import BotDetail from "@/pages/bot-detail";
 import WalletPage from "@/pages/wallet";
+import TransactionHistory from "@/pages/transaction-history";
 import TradingHistory from "@/pages/trading-history";
 import Notifications from "@/pages/notifications";
 import Support from "@/pages/support";
@@ -35,6 +36,7 @@ function Router() {
         <Route path="/ai-bots" component={AIBots} />
         <Route path="/ai-bots/:id" component={BotDetail} />
         <Route path="/wallet" component={WalletPage} />
+        <Route path="/transaction-history" component={TransactionHistory} />
         <Route path="/trading-history" component={TradingHistory} />
         <Route path="/notifications" component={Notifications} />
         <Route path="/support" component={Support} />
