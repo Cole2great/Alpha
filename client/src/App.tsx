@@ -4,8 +4,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/layout/app-shell";
+import { PublicLayout } from "@/components/layout/public-layout";
 import { ThemeProvider } from "next-themes";
 
+// Platform Pages
 import Dashboard from "@/pages/dashboard";
 import Markets from "@/pages/markets";
 import Trade from "@/pages/trade";
@@ -22,31 +24,74 @@ import Account from "@/pages/account";
 import Settings from "@/pages/settings";
 import KYC from "@/pages/kyc";
 import Referral from "@/pages/referral";
+
+// Public Pages
+import LandingPage from "@/pages/public/landing";
+import AboutPage from "@/pages/public/about";
+import PublicMarketsPage from "@/pages/public/markets";
+import PublicCopyTradingPage from "@/pages/public/copy-trading";
+import PublicAiBotsPage from "@/pages/public/ai-bots";
+import AccountsPage from "@/pages/public/accounts-leverage";
+import LegalPage from "@/pages/public/legal";
+import ContactPage from "@/pages/public/contact";
+
+// Auth Pages
+import LoginPage from "@/pages/auth/login";
+import SignupPage from "@/pages/auth/signup";
+import ForgotPasswordPage from "@/pages/auth/forgot-password";
+
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
-    <AppShell>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/markets" component={Markets} />
-        <Route path="/trade/:symbol" component={Trade} />
-        <Route path="/copy-trading" component={CopyTrading} />
-        <Route path="/copy-trading/:id" component={TraderDetail} />
-        <Route path="/ai-bots" component={AIBots} />
-        <Route path="/ai-bots/:id" component={BotDetail} />
-        <Route path="/wallet" component={WalletPage} />
-        <Route path="/transaction-history" component={TransactionHistory} />
-        <Route path="/trading-history" component={TradingHistory} />
-        <Route path="/notifications" component={Notifications} />
-        <Route path="/support" component={Support} />
-        <Route path="/account" component={Account} />
-        <Route path="/settings" component={Settings} />
-        <Route path="/kyc" component={KYC} />
-        <Route path="/referral" component={Referral} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppShell>
+    <Switch>
+      {/* Auth Routes */}
+      <Route path="/login" component={LoginPage} />
+      <Route path="/signup" component={SignupPage} />
+      <Route path="/forgot-password" component={ForgotPasswordPage} />
+
+      {/* Platform Routes */}
+      <Route path="/platform/:any*">
+        <AppShell>
+          <Switch>
+            <Route path="/platform/dashboard" component={Dashboard} />
+            <Route path="/platform/markets" component={Markets} />
+            <Route path="/platform/trade/:symbol" component={Trade} />
+            <Route path="/platform/copy-trading" component={CopyTrading} />
+            <Route path="/platform/copy-trading/:id" component={TraderDetail} />
+            <Route path="/platform/ai-bots" component={AIBots} />
+            <Route path="/platform/ai-bots/:id" component={BotDetail} />
+            <Route path="/platform/wallet" component={WalletPage} />
+            <Route path="/platform/transaction-history" component={TransactionHistory} />
+            <Route path="/platform/trading-history" component={TradingHistory} />
+            <Route path="/platform/notifications" component={Notifications} />
+            <Route path="/platform/support" component={Support} />
+            <Route path="/platform/account" component={Account} />
+            <Route path="/platform/settings" component={Settings} />
+            <Route path="/platform/kyc" component={KYC} />
+            <Route path="/platform/referral" component={Referral} />
+            <Route component={NotFound} />
+          </Switch>
+        </AppShell>
+      </Route>
+
+      {/* Public Routes */}
+      <Route>
+        <PublicLayout>
+          <Switch>
+            <Route path="/" component={LandingPage} />
+            <Route path="/about" component={AboutPage} />
+            <Route path="/markets" component={PublicMarketsPage} />
+            <Route path="/copy-trading" component={PublicCopyTradingPage} />
+            <Route path="/ai-bots" component={PublicAiBotsPage} />
+            <Route path="/accounts-leverage" component={AccountsPage} />
+            <Route path="/legal" component={LegalPage} />
+            <Route path="/contact" component={ContactPage} />
+            <Route component={NotFound} />
+          </Switch>
+        </PublicLayout>
+      </Route>
+    </Switch>
   );
 }
 

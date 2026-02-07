@@ -30,7 +30,7 @@ export default function BotDetail() {
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-6xl mx-auto">
-      <Link href="/ai-bots">
+      <Link href="/platform/ai-bots">
         <Button variant="ghost" size="sm" className="mb-4">
           <ArrowLeft className="w-4 h-4 mr-2" /> Back to AI Bots
         </Button>

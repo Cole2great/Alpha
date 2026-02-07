@@ -83,25 +83,25 @@ export default function Dashboard() {
       {/* Quick Actions */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 shadow-sm" asChild>
-          <Link href="/trade/EURUSD">
+          <Link href="/platform/trade/EURUSD">
             <BarChart2 className="w-6 h-6" />
             <span className="text-xs font-bold uppercase tracking-wider">Quick Trade</span>
           </Link>
         </Button>
         <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 shadow-sm" asChild>
-          <Link href="/copy-trading">
+          <Link href="/platform/copy-trading">
             <Copy className="w-6 h-6" />
             <span className="text-xs font-bold uppercase tracking-wider">Copy Trading</span>
           </Link>
         </Button>
         <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 shadow-sm" asChild>
-          <Link href="/ai-bots">
+          <Link href="/platform/ai-bots">
             <Bot className="w-6 h-6" />
             <span className="text-xs font-bold uppercase tracking-wider">AI Bots</span>
           </Link>
         </Button>
         <Button size="lg" className="h-auto py-5 flex flex-col gap-2 bg-card hover:bg-accent text-foreground border border-border/50 shadow-sm" asChild>
-          <Link href="/wallet">
+          <Link href="/platform/wallet">
             <Plus className="w-6 h-6" />
             <span className="text-xs font-bold uppercase tracking-wider">Deposit</span>
           </Link>
@@ -114,7 +114,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold font-display tracking-tight">Trading Activity</h2>
             <Button variant="ghost" size="sm" className="text-primary hover:text-primary/80 text-xs font-bold uppercase tracking-wider" asChild>
-              <Link href="/trading-history">History <ArrowRight className="w-3.5 h-3.5 ml-1.5" /></Link>
+              <Link href="/platform/trading-history">History <ArrowRight className="w-3.5 h-3.5 ml-1.5" /></Link>
             </Button>
           </div>
 
@@ -153,7 +153,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold font-display tracking-tight">Transaction History</h2>
             <Button variant="ghost" size="sm" className="text-primary hover:text-primary/80 text-xs font-bold uppercase tracking-wider" asChild>
-              <Link href="/wallet">Wallet <ArrowRight className="w-3.5 h-3.5 ml-1.5" /></Link>
+              <Link href="/platform/wallet">Wallet <ArrowRight className="w-3.5 h-3.5 ml-1.5" /></Link>
             </Button>
           </div>
 

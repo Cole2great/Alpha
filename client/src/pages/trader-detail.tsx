@@ -31,7 +31,7 @@ export default function TraderDetail() {
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-6xl mx-auto">
-      <Link href="/copy-trading">
+      <Link href="/platform/copy-trading">
         <Button variant="ghost" size="sm" className="mb-4">
           <ArrowLeft className="w-4 h-4 mr-2" /> Back to Traders
         </Button>

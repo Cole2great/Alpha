@@ -138,7 +138,7 @@ export default function Trade() {
     <div className="flex flex-col h-[calc(100vh-64px)] md:h-[calc(100vh-64px)] relative overflow-hidden bg-background">
       {/* Mobile Top Bar (Overlay) - Hidden on Desktop */}
       <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 pointer-events-none md:hidden">
-        <Link href="/markets">
+        <Link href="/platform/markets">
           <Button size="icon" variant="secondary" className="pointer-events-auto h-9 w-9 rounded-full bg-background/60 backdrop-blur-md shadow-sm border border-white/5 hover:bg-background/80">
             <ArrowLeft className="w-4 h-4" />
           </Button>
