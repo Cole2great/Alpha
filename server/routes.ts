@@ -28,12 +28,29 @@ const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
   NZDUSD: "NZD/USD",
   USDCHF: "USD/CHF",
   EURGBP: "EUR/GBP",
+  EURJPY: "EUR/JPY",
+  GBPJPY: "GBP/JPY",
+  AUDJPY: "AUD/JPY",
+  EURAUD: "EUR/AUD",
+  EURCHF: "EUR/CHF",
+  GBPAUD: "GBP/AUD",
+  CADJPY: "CAD/JPY",
   BTCUSD: "BTC/USD",
   ETHUSD: "ETH/USD",
   SOLUSD: "SOL/USD",
   XRPUSD: "XRP/USD",
+  DOGEUSD: "DOGE/USD",
+  ADAUSD: "ADA/USD",
+  DOTUSD: "DOT/USD",
+  BNBUSD: "BNB/USD",
   XAUUSD: "XAU/USD",
   XAGUSD: "XAG/USD",
+  USOIL: "WTI/USD",
+  US30: "DJI",
+  SPX500: "SPX",
+  NAS100: "IXIC",
+  UK100: "FTSE",
+  GER40: "GDAXI",
 };
 
 const priceCache: Map<string, { price: number; timestamp: number }> = new Map();
@@ -348,6 +365,29 @@ export async function registerRoutes(
       const symbol = req.params.symbol;
       const price = await fetchPrice(symbol);
       res.json({ symbol, price });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/prices", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const symbolsParam = req.query.symbols as string;
+      if (!symbolsParam) {
+        return res.status(400).json({ message: "symbols query parameter required" });
+      }
+      const symbols = symbolsParam.split(",").map(s => s.trim()).filter(Boolean);
+      const prices: Record<string, number> = {};
+      await Promise.all(
+        symbols.map(async (symbol) => {
+          try {
+            prices[symbol] = await fetchPrice(symbol);
+          } catch {
+            prices[symbol] = 0;
+          }
+        })
+      );
+      res.json(prices);
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
     }
