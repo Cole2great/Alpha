@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -565,7 +566,7 @@ export default function WalletPage() {
           <Card className="border-border/50 bg-card/50">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-lg font-bold">Recent Activity</CardTitle>
-              <Button variant="ghost" size="sm" className="text-xs text-primary font-bold">View All</Button>
+              <Link href="/platform/transaction-history" className="text-xs text-primary font-bold hover:underline" data-testid="btn-view-all-tx">View All</Link>
             </CardHeader>
             <CardContent className="p-0">
               {txLoading ? (

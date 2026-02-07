@@ -45,14 +45,19 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (user) {
-      const timer = setTimeout(() => {
-        toast({
-          title: `Welcome back, ${user.firstName}`,
-          description: "Successfully logged in to AlphaTradeFX.",
-          duration: 3000,
-        });
-      }, 500);
-      return () => clearTimeout(timer);
+      const shownKey = `welcome_shown_${user.id}`;
+      const alreadyShown = sessionStorage.getItem(shownKey);
+      if (!alreadyShown) {
+        const timer = setTimeout(() => {
+          toast({
+            title: `Welcome back, ${user.firstName}`,
+            description: "Successfully logged in to AlphaTradeFX.",
+            duration: 3000,
+          });
+          sessionStorage.setItem(shownKey, "true");
+        }, 500);
+        return () => clearTimeout(timer);
+      }
     }
   }, []);
 

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Drawer, DrawerContent, DrawerTrigger, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from "@/components/ui/drawer";
 import { TrendingUp, TrendingDown, ArrowLeft, Maximize2, X, Plus, Minus, Info, ChevronUp, History, Settings, Share2, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { TradingViewWidget } from "@/components/tradingview-widget";
 
 export default function Trade() {
   const { symbol } = useParams();
@@ -225,14 +226,14 @@ export default function Trade() {
 
       <div className="flex flex-col md:flex-row h-full">
         
-        <div className="flex-1 bg-[#131722] relative flex items-center justify-center text-muted-foreground border-r border-white/5">
-          <div className="hidden md:flex absolute top-0 left-0 right-0 z-20 h-14 bg-background border-b border-white/5 items-center justify-between px-4">
+        <div className="flex-1 bg-[#131722] relative flex flex-col text-muted-foreground border-r border-white/5">
+          <div className="hidden md:flex h-14 bg-background border-b border-white/5 items-center justify-between px-4 shrink-0">
             <div className="flex items-center gap-4">
                <div className="font-bold text-lg">{currentSymbol}</div>
                <div className={`font-mono text-sm text-foreground`} data-testid="text-price-desktop">
                  {price ? price.toFixed(decimals) : "..."}
                </div>
-               <Badge variant="outline" className="text-xs">1H</Badge>
+               <Badge variant="outline" className="text-xs">15m</Badge>
             </div>
             <div className="flex items-center gap-2">
                <Button size="icon" variant="ghost" className="h-8 w-8"><Settings className="w-4 h-4" /></Button>
@@ -241,15 +242,12 @@ export default function Trade() {
             </div>
           </div>
 
-          <div className="absolute inset-0 bg-[url('https://s3.tradingview.com/userpics/2631024-Hh0y_orig.png')] bg-cover bg-center opacity-40 mix-blend-luminosity md:mt-14" />
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:40px_40px] md:mt-14" />
-          
-          <div className="z-10 text-center space-y-2 bg-background/80 p-6 rounded-2xl backdrop-blur-xl border border-white/10 shadow-2xl md:hidden">
-            <p className="font-mono text-xs tracking-widest text-muted-foreground">LIVE MARKET DATA</p>
-            <div className="flex items-center justify-center gap-4 text-4xl font-display font-bold text-white tracking-tighter">
-              <span className="text-foreground">
-                {price ? price.toFixed(decimals) : "..."}
-              </span>
+          <div className="flex-1 relative">
+            <div className="hidden md:block absolute inset-0">
+              <TradingViewWidget symbol={currentSymbol} autosize theme="dark" />
+            </div>
+            <div className="md:hidden flex-1 flex items-center justify-center h-full min-h-[250px]">
+              <TradingViewWidget symbol={currentSymbol} height={250} theme="dark" />
             </div>
           </div>
         </div>

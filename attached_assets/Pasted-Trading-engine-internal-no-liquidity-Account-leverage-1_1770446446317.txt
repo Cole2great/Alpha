@@ -1,0 +1,40 @@
+Trading engine (internal, no liquidity)
+	•	Account leverage: 1:1000 (set global constant; per-account override allowed in DB).
+	•	Trade flow:
+	1.	User chooses market & asset (forex, crypto, stocks, indices).
+	2.	Frontend requests current price from backend.
+	3.	Backend fetches current price from Twelve Data API (verify price snapshot).
+	4.	Backend validates lot size, margin requirements, and opens internal position in DB with entry price = verified current price.
+	5.	For open positions, backend repeatedly fetches price (or streams via WebSocket using periodic Twelve Data checks) and calculates live PNL; sends updates to client via WebSocket.
+	6.	On close: backend verifies final price (Twelve Data), computes realized PNL, updates user balances and trading history, logs transaction.
+	•	Supported trade params: side (buy/sell), instrument, lotSize (or units), entryPrice (server-verified), leverage, stopLoss (optional), takeProfit (optional).
+	•	No external execution: all fills are internal and immediate at verified price.
+
+2) Live PNL calculation (exact formulas & notes)
+
+Use instrument contract settings (contractSize) per symbol. Provide configurable instrument metadata in DB (e.g., contractSize, tickSize, pipValue).
+
+Generic formulas (server-side, numeric-safe):
+
+Let:
+	•	entry = verified entry price (decimal)
+	•	current = current price (decimal)
+	•	lot = lot size or units (decimal)
+	•	contractSize = instrument contract multiplier (e.g., 100,000 for standard forex lot) — configurable
+	•	leverage = 1000 (for 1:1000)
+	•	For long:
+	•	unrealizedPL = (current - entry) * lot * contractSize
+	•	For short:
+	•	unrealizedPL = (entry - current) * lot * contractSize
+	•	marginUsed = (entry * lot * contractSize) / leverage
+	•	Update displayed balances:
+	•	liveBalanceDisplayed = walletStartBalance + unrealizedPL + realizedPLFromClosed
+	•	On close:
+	•	realizedPL = same formula using exit price
+	•	Deduct/add realizedPL to Live Trading balance and persist transaction
+
+Important: contractSize per symbol must be defined and used by formula. Use high-precision decimal arithmetic (Big.js / decimal.js) to avoid floating point rounding errors.
+
+3) Price verification policy
+	•	Each trade request triggers a server-side call to Twelve Data to get the latest price. Use price + timestamp; reject if timestamp older than X seconds (configurable, e.g., 5s).
+	•	If price deviates beyond slippage threshold, reject or prompt user (configurable threshold).
