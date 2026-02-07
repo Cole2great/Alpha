@@ -1,0 +1,1095 @@
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { useLocation } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Users, DollarSign, TrendingUp, Bot, Shield, Activity,
+  CheckCircle2, XCircle, Clock, Send, MessageSquare, Plus,
+  BarChart3, Settings, Eye, Ban, Loader2,
+} from "lucide-react";
+
+function StatCard({ title, value, icon: Icon, color }: { title: string; value: string | number; icon: any; color: string }) {
+  return (
+    <Card className="border-border/50 bg-card/50">
+      <CardContent className="p-4 flex items-center gap-4">
+        <div className={`p-3 rounded-xl ${color}`}>
+          <Icon className="w-5 h-5" />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{title}</p>
+          <p className="text-2xl font-display font-bold">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function UsersTab() {
+  const { data: users = [], isLoading } = useQuery({ queryKey: ["/api/admin/users"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const updateUser = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/admin/users/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({ title: "User updated" });
+    },
+  });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <Card className="border-border/50 bg-card/50">
+      <CardHeader>
+        <CardTitle className="text-lg">All Users ({(users as any[]).length})</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>KYC</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Joined</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(users as any[]).map((u: any) => (
+                <TableRow key={u.id} data-testid={`row-user-${u.id}`}>
+                  <TableCell className="font-bold">{u.firstName} {u.lastName}</TableCell>
+                  <TableCell className="text-muted-foreground text-xs">{u.email}</TableCell>
+                  <TableCell>
+                    <Badge variant={u.role === "admin" ? "default" : "secondary"} className="text-[10px] uppercase">
+                      {u.role}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] uppercase ${
+                        u.kycStatus === "approved" ? "border-success/30 text-success bg-success/10" :
+                        u.kycStatus === "pending" ? "border-warning/30 text-warning bg-warning/10" :
+                        "border-border/50"
+                      }`}
+                    >
+                      {u.kycStatus}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {u.isActive ? (
+                      <span className="text-success text-xs font-bold flex items-center gap-1"><Activity className="w-3 h-3" /> Active</span>
+                    ) : (
+                      <span className="text-destructive text-xs font-bold flex items-center gap-1"><Ban className="w-3 h-3" /> Disabled</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {new Date(u.createdAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right space-x-1">
+                    {u.kycStatus === "pending" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs border-success/30 text-success hover:bg-success/10"
+                          onClick={() => updateUser.mutate({ id: u.id, data: { kycStatus: "approved" } })}
+                          data-testid={`btn-approve-kyc-${u.id}`}
+                        >
+                          <CheckCircle2 className="w-3 h-3 mr-1" /> Approve KYC
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
+                          onClick={() => updateUser.mutate({ id: u.id, data: { kycStatus: "declined" } })}
+                          data-testid={`btn-decline-kyc-${u.id}`}
+                        >
+                          <XCircle className="w-3 h-3 mr-1" /> Decline
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => updateUser.mutate({ id: u.id, data: { isActive: !u.isActive } })}
+                      data-testid={`btn-toggle-user-${u.id}`}
+                    >
+                      {u.isActive ? <Ban className="w-3 h-3 mr-1" /> : <CheckCircle2 className="w-3 h-3 mr-1" />}
+                      {u.isActive ? "Disable" : "Enable"}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function TransactionsTab() {
+  const { data: transactions = [], isLoading } = useQuery({ queryKey: ["/api/admin/transactions"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const updateTx = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const res = await apiRequest("PATCH", `/api/admin/transactions/${id}`, { status });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/transactions"] });
+      toast({ title: "Transaction updated" });
+    },
+  });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  const pending = (transactions as any[]).filter((t: any) => t.status === "pending");
+  const completed = (transactions as any[]).filter((t: any) => t.status !== "pending");
+
+  return (
+    <div className="space-y-6">
+      {pending.length > 0 && (
+        <Card className="border-warning/20 bg-warning/5">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Clock className="w-5 h-5 text-warning" /> Pending Approvals ({pending.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>ID</TableHead>
+                    <TableHead>User ID</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pending.map((tx: any) => (
+                    <TableRow key={tx.id} data-testid={`row-tx-${tx.id}`}>
+                      <TableCell className="font-mono text-xs">#{tx.id}</TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">{tx.userId.slice(0, 8)}...</TableCell>
+                      <TableCell>
+                        <Badge variant={tx.type === "deposit" ? "default" : "destructive"} className="text-[10px] uppercase">
+                          {tx.type}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-bold">${parseFloat(tx.amount).toLocaleString()}</TableCell>
+                      <TableCell className="text-xs uppercase text-muted-foreground">{tx.balanceType}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{new Date(tx.createdAt).toLocaleString()}</TableCell>
+                      <TableCell className="text-right space-x-1">
+                        <Button
+                          size="sm"
+                          className="h-7 text-xs bg-success hover:bg-success/90 text-white"
+                          onClick={() => updateTx.mutate({ id: tx.id, status: "approved" })}
+                          data-testid={`btn-approve-tx-${tx.id}`}
+                        >
+                          <CheckCircle2 className="w-3 h-3 mr-1" /> Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
+                          onClick={() => updateTx.mutate({ id: tx.id, status: "rejected" })}
+                          data-testid={`btn-reject-tx-${tx.id}`}
+                        >
+                          <XCircle className="w-3 h-3 mr-1" /> Reject
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="border-border/50 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-lg">All Transactions ({(transactions as any[]).length})</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>User ID</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Date</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(transactions as any[]).map((tx: any) => (
+                  <TableRow key={tx.id}>
+                    <TableCell className="font-mono text-xs">#{tx.id}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">{tx.userId.slice(0, 8)}...</TableCell>
+                    <TableCell>
+                      <Badge variant={tx.type === "deposit" ? "default" : "destructive"} className="text-[10px] uppercase">
+                        {tx.type}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-bold">${parseFloat(tx.amount).toLocaleString()}</TableCell>
+                    <TableCell className="text-xs uppercase text-muted-foreground">{tx.balanceType}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] uppercase ${
+                          tx.status === "approved" ? "border-success/30 text-success bg-success/10" :
+                          tx.status === "rejected" ? "border-destructive/30 text-destructive bg-destructive/10" :
+                          "border-warning/30 text-warning bg-warning/10"
+                        }`}
+                      >
+                        {tx.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{new Date(tx.createdAt).toLocaleString()}</TableCell>
+                  </TableRow>
+                ))}
+                {(transactions as any[]).length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">No transactions yet</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function PositionsTab() {
+  const { data: positions = [], isLoading } = useQuery({ queryKey: ["/api/admin/positions"] });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <Card className="border-border/50 bg-card/50">
+      <CardHeader>
+        <CardTitle className="text-lg">Open Positions ({(positions as any[]).length})</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ID</TableHead>
+                <TableHead>User ID</TableHead>
+                <TableHead>Symbol</TableHead>
+                <TableHead>Side</TableHead>
+                <TableHead>Lots</TableHead>
+                <TableHead>Entry</TableHead>
+                <TableHead>Current</TableHead>
+                <TableHead>PnL</TableHead>
+                <TableHead>Account</TableHead>
+                <TableHead>Opened</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(positions as any[]).map((p: any) => {
+                const pnl = parseFloat(p.pnl || "0");
+                return (
+                  <TableRow key={p.id} data-testid={`row-pos-${p.id}`}>
+                    <TableCell className="font-mono text-xs">#{p.id}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">{p.userId.slice(0, 8)}...</TableCell>
+                    <TableCell className="font-bold">{p.symbol}</TableCell>
+                    <TableCell>
+                      <Badge variant={p.side === "buy" ? "default" : "destructive"} className="text-[10px] uppercase">
+                        {p.side}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{parseFloat(p.lotSize)}</TableCell>
+                    <TableCell className="font-mono text-xs">{parseFloat(p.entryPrice).toFixed(5)}</TableCell>
+                    <TableCell className="font-mono text-xs">{parseFloat(p.currentPrice).toFixed(5)}</TableCell>
+                    <TableCell className={`font-bold ${pnl >= 0 ? "text-success" : "text-destructive"}`}>
+                      {pnl >= 0 ? "+" : ""}{pnl.toFixed(2)}
+                    </TableCell>
+                    <TableCell className="text-xs uppercase text-muted-foreground">{p.accountType}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{new Date(p.openedAt).toLocaleString()}</TableCell>
+                  </TableRow>
+                );
+              })}
+              {(positions as any[]).length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center text-muted-foreground py-8">No open positions</TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CopyTradersTab() {
+  const { data: traders = [], isLoading } = useQuery({ queryKey: ["/api/copy-trading/traders"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [showCreate, setShowCreate] = useState(false);
+  const [tradeDialog, setTradeDialog] = useState<number | null>(null);
+  const [form, setForm] = useState({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0" });
+  const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", lotSize: "0.1" });
+
+  const createTrader = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/copy-traders", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/copy-trading/traders"] });
+      toast({ title: "Trader created" });
+      setShowCreate(false);
+      setForm({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0" });
+    },
+  });
+
+  const executeTrade = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/copy-trading/trade", data);
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: "Copy trades executed", description: data.message });
+      setTradeDialog(null);
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const updateTrader = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/admin/copy-traders/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/copy-trading/traders"] });
+      toast({ title: "Trader updated" });
+    },
+  });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Dialog open={showCreate} onOpenChange={setShowCreate}>
+          <DialogTrigger asChild>
+            <Button data-testid="btn-add-trader"><Plus className="w-4 h-4 mr-2" /> Add Trader</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Create Copy Trader</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-trader-name" />
+              <Input placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} data-testid="input-trader-desc" />
+              <Select value={form.riskLevel} onValueChange={(v) => setForm({ ...form, riskLevel: v })}>
+                <SelectTrigger data-testid="select-trader-risk"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="grid grid-cols-2 gap-3">
+                <Input type="number" placeholder="Total Return %" value={form.totalReturn} onChange={(e) => setForm({ ...form, totalReturn: e.target.value })} data-testid="input-trader-return" />
+                <Input type="number" placeholder="Win Rate %" value={form.winRate} onChange={(e) => setForm({ ...form, winRate: e.target.value })} data-testid="input-trader-winrate" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => createTrader.mutate(form)} disabled={!form.name || createTrader.isPending} data-testid="btn-save-trader">
+                {createTrader.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="border-border/50 bg-card/50">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Return</TableHead>
+                  <TableHead>Win Rate</TableHead>
+                  <TableHead>Risk</TableHead>
+                  <TableHead>Copiers</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(traders as any[]).map((t: any) => (
+                  <TableRow key={t.id} data-testid={`row-trader-${t.id}`}>
+                    <TableCell className="font-mono text-xs">#{t.id}</TableCell>
+                    <TableCell className="font-bold">{t.name}</TableCell>
+                    <TableCell className="text-success font-bold">+{parseFloat(t.totalReturn || "0").toFixed(1)}%</TableCell>
+                    <TableCell>{parseFloat(t.winRate || "0").toFixed(1)}%</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-[10px] uppercase">{t.riskLevel}</Badge>
+                    </TableCell>
+                    <TableCell>{t.totalCopiers}</TableCell>
+                    <TableCell>
+                      {t.isActive ? (
+                        <Badge className="bg-success/20 text-success border-success/30 text-[10px]">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">Disabled</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right space-x-1">
+                      <Dialog open={tradeDialog === t.id} onOpenChange={(open) => setTradeDialog(open ? t.id : null)}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" className="h-7 text-xs" data-testid={`btn-trade-trader-${t.id}`}>
+                            <TrendingUp className="w-3 h-3 mr-1" /> Execute Trade
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader><DialogTitle>Execute Copy Trade for {t.name}</DialogTitle></DialogHeader>
+                          <div className="space-y-3">
+                            <Input placeholder="Symbol (e.g. EURUSD)" value={tradeForm.symbol} onChange={(e) => setTradeForm({ ...tradeForm, symbol: e.target.value })} data-testid="input-copy-symbol" />
+                            <Select value={tradeForm.side} onValueChange={(v) => setTradeForm({ ...tradeForm, side: v })}>
+                              <SelectTrigger data-testid="select-copy-side"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="buy">Buy</SelectItem>
+                                <SelectItem value="sell">Sell</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <Input type="number" step="0.01" placeholder="Lot Size" value={tradeForm.lotSize} onChange={(e) => setTradeForm({ ...tradeForm, lotSize: e.target.value })} data-testid="input-copy-lots" />
+                          </div>
+                          <DialogFooter>
+                            <Button
+                              onClick={() => executeTrade.mutate({ traderId: t.id, ...tradeForm, lotSize: parseFloat(tradeForm.lotSize) })}
+                              disabled={executeTrade.isPending}
+                              data-testid="btn-exec-copy-trade"
+                            >
+                              {executeTrade.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Execute
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => updateTrader.mutate({ id: t.id, data: { isActive: !t.isActive } })}
+                        data-testid={`btn-toggle-trader-${t.id}`}
+                      >
+                        {t.isActive ? "Disable" : "Enable"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function AiBotsTab() {
+  const { data: bots = [], isLoading } = useQuery({ queryKey: ["/api/ai-bots"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [showCreate, setShowCreate] = useState(false);
+  const [tradeDialog, setTradeDialog] = useState<number | null>(null);
+  const [form, setForm] = useState({ name: "", description: "", strategy: "", riskLevel: "medium", totalReturn: "0", accuracy: "0" });
+  const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", lotSize: "0.1" });
+
+  const createBot = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/ai-bots", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-bots"] });
+      toast({ title: "Bot created" });
+      setShowCreate(false);
+      setForm({ name: "", description: "", strategy: "", riskLevel: "medium", totalReturn: "0", accuracy: "0" });
+    },
+  });
+
+  const executeTrade = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/ai-bots/trade", data);
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: "Bot trades executed", description: data.message });
+      setTradeDialog(null);
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const updateBot = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/admin/ai-bots/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ai-bots"] });
+      toast({ title: "Bot updated" });
+    },
+  });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Dialog open={showCreate} onOpenChange={setShowCreate}>
+          <DialogTrigger asChild>
+            <Button data-testid="btn-add-bot"><Plus className="w-4 h-4 mr-2" /> Add Bot</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Create AI Bot</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-bot-name" />
+              <Input placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} data-testid="input-bot-desc" />
+              <Input placeholder="Strategy" value={form.strategy} onChange={(e) => setForm({ ...form, strategy: e.target.value })} data-testid="input-bot-strategy" />
+              <Select value={form.riskLevel} onValueChange={(v) => setForm({ ...form, riskLevel: v })}>
+                <SelectTrigger data-testid="select-bot-risk"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="grid grid-cols-2 gap-3">
+                <Input type="number" placeholder="Total Return %" value={form.totalReturn} onChange={(e) => setForm({ ...form, totalReturn: e.target.value })} data-testid="input-bot-return" />
+                <Input type="number" placeholder="Accuracy %" value={form.accuracy} onChange={(e) => setForm({ ...form, accuracy: e.target.value })} data-testid="input-bot-accuracy" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => createBot.mutate(form)} disabled={!form.name || createBot.isPending} data-testid="btn-save-bot">
+                {createBot.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="border-border/50 bg-card/50">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Return</TableHead>
+                  <TableHead>Accuracy</TableHead>
+                  <TableHead>Risk</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(bots as any[]).map((b: any) => (
+                  <TableRow key={b.id} data-testid={`row-bot-${b.id}`}>
+                    <TableCell className="font-mono text-xs">#{b.id}</TableCell>
+                    <TableCell className="font-bold">{b.name}</TableCell>
+                    <TableCell className="text-success font-bold">+{parseFloat(b.totalReturn || "0").toFixed(1)}%</TableCell>
+                    <TableCell>{parseFloat(b.accuracy || "0").toFixed(1)}%</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-[10px] uppercase">{b.riskLevel}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {b.isActive ? (
+                        <Badge className="bg-success/20 text-success border-success/30 text-[10px]">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">Disabled</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right space-x-1">
+                      <Dialog open={tradeDialog === b.id} onOpenChange={(open) => setTradeDialog(open ? b.id : null)}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" className="h-7 text-xs" data-testid={`btn-trade-bot-${b.id}`}>
+                            <Bot className="w-3 h-3 mr-1" /> Execute Trade
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader><DialogTitle>Execute Bot Trade for {b.name}</DialogTitle></DialogHeader>
+                          <div className="space-y-3">
+                            <Input placeholder="Symbol (e.g. EURUSD)" value={tradeForm.symbol} onChange={(e) => setTradeForm({ ...tradeForm, symbol: e.target.value })} data-testid="input-bot-trade-symbol" />
+                            <Select value={tradeForm.side} onValueChange={(v) => setTradeForm({ ...tradeForm, side: v })}>
+                              <SelectTrigger data-testid="select-bot-trade-side"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="buy">Buy</SelectItem>
+                                <SelectItem value="sell">Sell</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <Input type="number" step="0.01" placeholder="Lot Size" value={tradeForm.lotSize} onChange={(e) => setTradeForm({ ...tradeForm, lotSize: e.target.value })} data-testid="input-bot-trade-lots" />
+                          </div>
+                          <DialogFooter>
+                            <Button
+                              onClick={() => executeTrade.mutate({ botId: b.id, ...tradeForm, lotSize: parseFloat(tradeForm.lotSize) })}
+                              disabled={executeTrade.isPending}
+                              data-testid="btn-exec-bot-trade"
+                            >
+                              {executeTrade.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Execute
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => updateBot.mutate({ id: b.id, data: { isActive: !b.isActive } })}
+                        data-testid={`btn-toggle-bot-${b.id}`}
+                      >
+                        {b.isActive ? "Disable" : "Enable"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function InstrumentsTab() {
+  const { data: instruments = [], isLoading } = useQuery({ queryKey: ["/api/instruments"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState({ symbol: "", name: "", type: "forex", contractSize: "100000", pipSize: "0.0001", minLot: "0.01", maxLot: "100" });
+
+  const createInstrument = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/instruments", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/instruments"] });
+      toast({ title: "Instrument created" });
+      setShowCreate(false);
+      setForm({ symbol: "", name: "", type: "forex", contractSize: "100000", pipSize: "0.0001", minLot: "0.01", maxLot: "100" });
+    },
+  });
+
+  const updateInstrument = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/admin/instruments/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/instruments"] });
+      toast({ title: "Instrument updated" });
+    },
+  });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Dialog open={showCreate} onOpenChange={setShowCreate}>
+          <DialogTrigger asChild>
+            <Button data-testid="btn-add-instrument"><Plus className="w-4 h-4 mr-2" /> Add Instrument</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Create Instrument</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Input placeholder="Symbol (e.g. EURUSD)" value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })} data-testid="input-inst-symbol" />
+              <Input placeholder="Name (e.g. EUR/USD)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-inst-name" />
+              <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
+                <SelectTrigger data-testid="select-inst-type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="forex">Forex</SelectItem>
+                  <SelectItem value="crypto">Crypto</SelectItem>
+                  <SelectItem value="stocks">Stocks</SelectItem>
+                  <SelectItem value="indices">Indices</SelectItem>
+                  <SelectItem value="commodity">Commodity</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="grid grid-cols-2 gap-3">
+                <Input placeholder="Contract Size" value={form.contractSize} onChange={(e) => setForm({ ...form, contractSize: e.target.value })} data-testid="input-inst-contract" />
+                <Input placeholder="Pip Size" value={form.pipSize} onChange={(e) => setForm({ ...form, pipSize: e.target.value })} data-testid="input-inst-pip" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Input placeholder="Min Lot" value={form.minLot} onChange={(e) => setForm({ ...form, minLot: e.target.value })} data-testid="input-inst-minlot" />
+                <Input placeholder="Max Lot" value={form.maxLot} onChange={(e) => setForm({ ...form, maxLot: e.target.value })} data-testid="input-inst-maxlot" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => createInstrument.mutate(form)} disabled={!form.symbol || !form.name || createInstrument.isPending} data-testid="btn-save-inst">
+                {createInstrument.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="border-border/50 bg-card/50">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Symbol</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Contract</TableHead>
+                  <TableHead>Pip Size</TableHead>
+                  <TableHead>Lot Range</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(instruments as any[]).map((inst: any) => (
+                  <TableRow key={inst.id} data-testid={`row-inst-${inst.id}`}>
+                    <TableCell className="font-mono text-xs">#{inst.id}</TableCell>
+                    <TableCell className="font-bold">{inst.symbol}</TableCell>
+                    <TableCell>{inst.name}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-[10px] uppercase">{inst.type}</Badge>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{parseFloat(inst.contractSize || "0").toLocaleString()}</TableCell>
+                    <TableCell className="font-mono text-xs">{inst.pipSize}</TableCell>
+                    <TableCell className="text-xs">{inst.minLot} - {inst.maxLot}</TableCell>
+                    <TableCell>
+                      {inst.isActive ? (
+                        <Badge className="bg-success/20 text-success border-success/30 text-[10px]">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">Disabled</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => updateInstrument.mutate({ id: inst.id, data: { isActive: !inst.isActive } })}
+                        data-testid={`btn-toggle-inst-${inst.id}`}
+                      >
+                        {inst.isActive ? "Disable" : "Enable"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SupportTab() {
+  const { data: tickets = [], isLoading } = useQuery({ queryKey: ["/api/admin/support/tickets"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
+  const [replyMsg, setReplyMsg] = useState("");
+
+  const { data: messages = [] } = useQuery({
+    queryKey: ["/api/support/tickets/" + selectedTicket + "/messages"],
+    enabled: !!selectedTicket,
+  });
+
+  const sendReply = useMutation({
+    mutationFn: async ({ ticketId, message }: { ticketId: number; message: string }) => {
+      const res = await apiRequest("POST", `/api/admin/support/tickets/${ticketId}/messages`, { message });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/support/tickets/" + selectedTicket + "/messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/support/tickets"] });
+      setReplyMsg("");
+      toast({ title: "Reply sent" });
+    },
+  });
+
+  const updateTicket = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/admin/support/tickets/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/support/tickets"] });
+      toast({ title: "Ticket updated" });
+    },
+  });
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="grid md:grid-cols-[1fr,1fr] gap-6">
+      <Card className="border-border/50 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-lg">Support Tickets ({(tickets as any[]).length})</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0 max-h-[600px] overflow-y-auto">
+          {(tickets as any[]).map((t: any) => (
+            <div
+              key={t.id}
+              className={`p-4 border-b border-border/30 cursor-pointer hover:bg-accent/5 transition-colors ${selectedTicket === t.id ? "bg-primary/5 border-l-2 border-l-primary" : ""}`}
+              onClick={() => setSelectedTicket(t.id)}
+              data-testid={`ticket-${t.id}`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-bold text-sm">#{t.id} - {t.subject}</span>
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] uppercase ${
+                    t.status === "open" ? "border-warning/30 text-warning bg-warning/10" :
+                    t.status === "in_progress" ? "border-primary/30 text-primary bg-primary/10" :
+                    "border-success/30 text-success bg-success/10"
+                  }`}
+                >
+                  {t.status}
+                </Badge>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                User: {t.userId.slice(0, 8)}... | {new Date(t.createdAt).toLocaleDateString()}
+              </div>
+            </div>
+          ))}
+          {(tickets as any[]).length === 0 && (
+            <div className="p-8 text-center text-muted-foreground">No support tickets</div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/50 bg-card/50 flex flex-col">
+        {selectedTicket ? (
+          <>
+            <CardHeader className="border-b border-border/30 py-3 flex-row items-center justify-between">
+              <CardTitle className="text-sm">Ticket #{selectedTicket}</CardTitle>
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs border-success/30 text-success"
+                  onClick={() => updateTicket.mutate({ id: selectedTicket, data: { status: "resolved" } })}
+                  data-testid="btn-resolve-ticket"
+                >
+                  <CheckCircle2 className="w-3 h-3 mr-1" /> Resolve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs border-destructive/30 text-destructive"
+                  onClick={() => updateTicket.mutate({ id: selectedTicket, data: { status: "closed" } })}
+                  data-testid="btn-close-ticket"
+                >
+                  <XCircle className="w-3 h-3 mr-1" /> Close
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[400px]">
+              {(messages as any[]).map((m: any) => (
+                <div
+                  key={m.id}
+                  className={`p-3 rounded-2xl text-sm max-w-[85%] ${
+                    m.isAdmin
+                      ? "bg-primary text-primary-foreground ml-auto rounded-tr-none"
+                      : "bg-muted/50 rounded-tl-none"
+                  }`}
+                >
+                  <p>{m.message}</p>
+                  <p className="text-[10px] opacity-60 mt-1">{new Date(m.createdAt).toLocaleString()}</p>
+                </div>
+              ))}
+            </CardContent>
+            <div className="p-4 border-t border-border/30 flex gap-2">
+              <Input
+                placeholder="Type admin reply..."
+                value={replyMsg}
+                onChange={(e) => setReplyMsg(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && replyMsg.trim()) {
+                    sendReply.mutate({ ticketId: selectedTicket, message: replyMsg.trim() });
+                  }
+                }}
+                data-testid="input-admin-reply"
+              />
+              <Button
+                size="icon"
+                onClick={() => {
+                  if (replyMsg.trim()) sendReply.mutate({ ticketId: selectedTicket, message: replyMsg.trim() });
+                }}
+                disabled={!replyMsg.trim() || sendReply.isPending}
+                data-testid="btn-send-reply"
+              >
+                <Send className="w-4 h-4" />
+              </Button>
+            </div>
+          </>
+        ) : (
+          <CardContent className="flex-1 flex items-center justify-center text-muted-foreground">
+            <div className="text-center space-y-2">
+              <MessageSquare className="w-10 h-10 mx-auto opacity-30" />
+              <p>Select a ticket to view conversation</p>
+            </div>
+          </CardContent>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export default function AdminPanel() {
+  const { user, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      setLocation("/login");
+    }
+  }, [user, isLoading, setLocation]);
+
+  const { data: users = [] } = useQuery({ queryKey: ["/api/admin/users"], enabled: user?.role === "admin" });
+  const { data: transactions = [] } = useQuery({ queryKey: ["/api/admin/transactions"], enabled: user?.role === "admin" });
+  const { data: positions = [] } = useQuery({ queryKey: ["/api/admin/positions"], enabled: user?.role === "admin" });
+  const { data: tickets = [] } = useQuery({ queryKey: ["/api/admin/support/tickets"], enabled: user?.role === "admin" });
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  }
+
+  if (!user || user.role !== "admin") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Card className="w-96">
+          <CardContent className="p-8 text-center space-y-4">
+            <Shield className="w-12 h-12 mx-auto text-destructive" />
+            <h2 className="text-xl font-bold">Access Denied</h2>
+            <p className="text-muted-foreground text-sm">You must be an admin to access this panel.</p>
+            <Button onClick={() => setLocation("/login")} data-testid="btn-admin-login">Go to Login</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const pendingTxCount = (transactions as any[]).filter((t: any) => t.status === "pending").length;
+  const openTicketCount = (tickets as any[]).filter((t: any) => t.status === "open" || t.status === "in_progress").length;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="border-b border-border/50 bg-card/30 px-6 py-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-primary/10 text-primary">
+              <Shield className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-display font-bold">AlphaTradeFX Admin</h1>
+              <p className="text-xs text-muted-foreground">Management Dashboard</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            {pendingTxCount > 0 && (
+              <Badge variant="destructive" className="text-xs">
+                {pendingTxCount} pending approvals
+              </Badge>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setLocation("/platform/dashboard")} data-testid="btn-back-platform">
+              Back to Platform
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto p-6 space-y-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatCard title="Total Users" value={(users as any[]).length} icon={Users} color="bg-primary/10 text-primary" />
+          <StatCard title="Pending Transactions" value={pendingTxCount} icon={DollarSign} color="bg-warning/10 text-warning" />
+          <StatCard title="Open Positions" value={(positions as any[]).length} icon={TrendingUp} color="bg-success/10 text-success" />
+          <StatCard title="Support Tickets" value={openTicketCount} icon={MessageSquare} color="bg-destructive/10 text-destructive" />
+        </div>
+
+        <Tabs defaultValue="users" className="space-y-6">
+          <TabsList className="bg-card/50 border border-border/50 p-1 h-auto flex-wrap">
+            <TabsTrigger value="users" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-users">
+              <Users className="w-4 h-4" /> Users
+            </TabsTrigger>
+            <TabsTrigger value="transactions" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-transactions">
+              <DollarSign className="w-4 h-4" /> Transactions
+              {pendingTxCount > 0 && <Badge variant="destructive" className="text-[10px] ml-1 h-4 px-1">{pendingTxCount}</Badge>}
+            </TabsTrigger>
+            <TabsTrigger value="positions" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-positions">
+              <BarChart3 className="w-4 h-4" /> Positions
+            </TabsTrigger>
+            <TabsTrigger value="copy-traders" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-copy-traders">
+              <TrendingUp className="w-4 h-4" /> Copy Traders
+            </TabsTrigger>
+            <TabsTrigger value="ai-bots" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-ai-bots">
+              <Bot className="w-4 h-4" /> AI Bots
+            </TabsTrigger>
+            <TabsTrigger value="instruments" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-instruments">
+              <Settings className="w-4 h-4" /> Instruments
+            </TabsTrigger>
+            <TabsTrigger value="support" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-support">
+              <MessageSquare className="w-4 h-4" /> Support
+              {openTicketCount > 0 && <Badge variant="destructive" className="text-[10px] ml-1 h-4 px-1">{openTicketCount}</Badge>}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="users"><UsersTab /></TabsContent>
+          <TabsContent value="transactions"><TransactionsTab /></TabsContent>
+          <TabsContent value="positions"><PositionsTab /></TabsContent>
+          <TabsContent value="copy-traders"><CopyTradersTab /></TabsContent>
+          <TabsContent value="ai-bots"><AiBotsTab /></TabsContent>
+          <TabsContent value="instruments"><InstrumentsTab /></TabsContent>
+          <TabsContent value="support"><SupportTab /></TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
