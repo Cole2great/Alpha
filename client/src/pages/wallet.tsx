@@ -80,9 +80,9 @@ export default function WalletPage() {
   const getBalanceIcon = (id: string) => {
     switch (id) {
       case 'wallet': return WalletIcon;
-      case 'trading': return BarChart2;
+      case 'live': return BarChart2;
       case 'copy': return Copy;
-      case 'ai': return Bot;
+      case 'bot': return Bot;
       default: return Bot;
     }
   };
