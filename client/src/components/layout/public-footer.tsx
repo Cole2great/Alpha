@@ -10,7 +10,6 @@ export function PublicFooter() {
             <Link href="/">
               <a className="flex items-center gap-2 mb-4">
                 <img src="/logo.png" alt="AlphaTradeFX" className="h-8 w-auto" />
-                <span className="font-display font-bold text-lg">AlphaTradeFX</span>
               </a>
             </Link>
             <p className="text-muted-foreground text-sm max-w-sm mb-6">

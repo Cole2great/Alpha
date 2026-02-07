@@ -12,7 +12,6 @@ export function PublicHeader() {
         <Link href="/">
           <a className="flex items-center gap-2">
             <img src="/logo.png" alt="AlphaTradeFX" className="h-10 w-auto" />
-            <span className="font-display font-bold text-xl tracking-tight">AlphaTradeFX</span>
           </a>
         </Link>
 
