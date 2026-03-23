@@ -4,17 +4,17 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, TrendingUp, TrendingDown } from "lucide-react";
+import { Search, TrendingUp, TrendingDown, ArrowLeftRight, Bitcoin, BarChart2, LineChart, Gem } from "lucide-react";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAuthHeader } from "@/lib/auth";
 
-const TYPE_ICONS: Record<string, string> = {
-  forex: "💱",
-  crypto: "₿",
-  stocks: "📈",
-  indices: "📊",
-  commodity: "🥇",
+const TYPE_ICON_COMPONENTS: Record<string, React.ReactNode> = {
+  forex: <ArrowLeftRight className="w-4 h-4 text-blue-400" />,
+  crypto: <Bitcoin className="w-4 h-4 text-amber-400" />,
+  stocks: <LineChart className="w-4 h-4 text-green-400" />,
+  indices: <BarChart2 className="w-4 h-4 text-purple-400" />,
+  commodity: <Gem className="w-4 h-4 text-yellow-500" />,
 };
 
 function formatPrice(price: number, type: string, symbol: string): string {
@@ -130,7 +130,7 @@ export default function Markets() {
           {Object.entries(groupedByType).map(([type, items]) => (
             <div key={type}>
               <div className="flex items-center gap-2 mb-3">
-                <span className="text-lg">{TYPE_ICONS[type]}</span>
+                <div className="w-7 h-7 rounded-md bg-muted flex items-center justify-center">{TYPE_ICON_COMPONENTS[type]}</div>
                 <h2 className="text-lg font-display font-semibold capitalize">{type}</h2>
                 <Badge variant="secondary" className="text-xs">{items.length}</Badge>
               </div>
@@ -163,7 +163,7 @@ function MarketCard({ instrument, price }: { instrument: any; price?: number }) 
         <div className="p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-secondary/80 flex items-center justify-center font-bold text-xs text-secondary-foreground">
-              {TYPE_ICONS[instrument.type] || instrument.symbol.substring(0, 2)}
+              {TYPE_ICON_COMPONENTS[instrument.type] ?? instrument.symbol.substring(0, 2)}
             </div>
             <div>
               <div className="font-bold text-sm" data-testid={`text-symbol-${instrument.symbol}`}>{instrument.symbol}</div>

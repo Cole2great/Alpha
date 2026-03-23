@@ -17,12 +17,12 @@ import {
 import copyTradingHero from "@assets/370527A5-BD04-4D7D-81B1-E9E2E41B7F51_1774297138719.png";
 
 const topTraders = [
-  { name: "Jacob Fisher", initials: "JF", flag: "🇺🇸", tag: "Veteran Trader", totalReturn: "+154.84%", monthly: "+32.51%", subscribers: 83, winRate: "79%", risk: "Medium", verified: true },
-  { name: "Emily Chen", initials: "EC", flag: "🇨🇳", tag: "Risk Manager", totalReturn: "+138.27%", monthly: "+29.34%", subscribers: 624, winRate: "81%", risk: "Low", verified: true },
-  { name: "Marcus Wolf", initials: "MW", flag: "🇩🇪", tag: "Scalp Expert", totalReturn: "+245.13%", monthly: "+41.2%", subscribers: 312, winRate: "68%", risk: "High", verified: true },
-  { name: "Priya Patel", initials: "PP", flag: "🇮🇳", tag: "Swing Trader", totalReturn: "+92.46%", monthly: "+18.9%", subscribers: 187, winRate: "84%", risk: "Low", verified: true },
-  { name: "Alex Rivera", initials: "AR", flag: "🇧🇷", tag: "Trend Follower", totalReturn: "+187.5%", monthly: "+28.7%", subscribers: 501, winRate: "73%", risk: "Medium", verified: true },
-  { name: "Yuki Tanaka", initials: "YT", flag: "🇯🇵", tag: "Quant Trader", totalReturn: "+121.3%", monthly: "+22.1%", subscribers: 249, winRate: "76%", risk: "Low", verified: false },
+  { name: "Jacob Fisher", initials: "JF", country: "US", tag: "Veteran Trader", totalReturn: "+154.84%", monthly: "+32.51%", subscribers: 83, winRate: "79%", risk: "Medium", verified: true },
+  { name: "Emily Chen", initials: "EC", country: "CN", tag: "Risk Manager", totalReturn: "+138.27%", monthly: "+29.34%", subscribers: 624, winRate: "81%", risk: "Low", verified: true },
+  { name: "Marcus Wolf", initials: "MW", country: "DE", tag: "Scalp Expert", totalReturn: "+245.13%", monthly: "+41.2%", subscribers: 312, winRate: "68%", risk: "High", verified: true },
+  { name: "Priya Patel", initials: "PP", country: "IN", tag: "Swing Trader", totalReturn: "+92.46%", monthly: "+18.9%", subscribers: 187, winRate: "84%", risk: "Low", verified: true },
+  { name: "Alex Rivera", initials: "AR", country: "BR", tag: "Trend Follower", totalReturn: "+187.5%", monthly: "+28.7%", subscribers: 501, winRate: "73%", risk: "Medium", verified: true },
+  { name: "Yuki Tanaka", initials: "YT", country: "JP", tag: "Quant Trader", totalReturn: "+121.3%", monthly: "+22.1%", subscribers: 249, winRate: "76%", risk: "Low", verified: false },
 ];
 
 const riskColor = (risk: string) =>
@@ -161,7 +161,7 @@ export default function PublicCopyTradingPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold truncate">{trader.name}</span>
-                      <span>{trader.flag}</span>
+                      <span className="text-[10px] font-bold bg-muted text-muted-foreground px-1.5 py-0.5 rounded shrink-0">{trader.country}</span>
                       {trader.verified && <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />}
                     </div>
                     <div className="text-xs text-muted-foreground">{trader.tag}</div>

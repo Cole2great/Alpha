@@ -17,9 +17,21 @@ import {
   DollarSign,
   Activity,
   Target,
+  Cpu,
+  Scale,
+  Grid2X2,
 } from "lucide-react";
+
 import platformImg1 from "@assets/IMG_0468_1770455143957.png";
 import platformImg2 from "@assets/AD7B634A-CB93-40A6-9121-5A4AC01CE1AB_1774296880014.jpeg";
+
+const BOT_ICONS: Record<string, React.ReactNode> = {
+  "AlphaBot Pro":   <Bot className="w-6 h-6 text-primary" />,
+  "Neural Scalper": <Cpu className="w-6 h-6 text-green-500" />,
+  "Delta Hedger":   <Scale className="w-6 h-6 text-blue-500" />,
+  "Quantum Trend":  <Zap className="w-6 h-6 text-amber-500" />,
+  "GridMaster AI":  <Grid2X2 className="w-6 h-6 text-purple-500" />,
+};
 
 export default function LandingPage() {
   return (
@@ -327,7 +339,6 @@ export default function LandingPage() {
                 name: "AlphaBot Pro",
                 strategy: "Multi-pair trend following with adaptive TP/SL",
                 return: "+34.2%",
-                icon: "🤖",
                 badge: "Most Popular",
                 badgeColor: "bg-primary/10 text-primary",
               },
@@ -335,7 +346,6 @@ export default function LandingPage() {
                 name: "Neural Scalper",
                 strategy: "High-frequency scalping on micro time frames",
                 return: "+21.8%",
-                icon: "🧠",
                 badge: "Low Risk",
                 badgeColor: "bg-green-500/10 text-green-500",
               },
@@ -343,7 +353,6 @@ export default function LandingPage() {
                 name: "Delta Hedger",
                 strategy: "Market-neutral hedging across correlated pairs",
                 return: "+18.5%",
-                icon: "⚖️",
                 badge: "Stable",
                 badgeColor: "bg-blue-500/10 text-blue-500",
               },
@@ -351,7 +360,6 @@ export default function LandingPage() {
                 name: "Quantum Trend",
                 strategy: "Momentum-based entries with volume confirmation",
                 return: "+41.7%",
-                icon: "⚡",
                 badge: "High Return",
                 badgeColor: "bg-amber-500/10 text-amber-500",
               },
@@ -359,14 +367,15 @@ export default function LandingPage() {
                 name: "GridMaster AI",
                 strategy: "Grid trading strategy for ranging markets",
                 return: "+27.3%",
-                icon: "📊",
                 badge: "Steady Income",
                 badgeColor: "bg-purple-500/10 text-purple-500",
               },
             ].map((bot) => (
               <div key={bot.name} className="p-6 rounded-2xl bg-card border border-border/50 hover:border-primary/40 transition-all hover:shadow-lg">
                 <div className="flex items-start justify-between mb-4">
-                  <div className="text-3xl">{bot.icon}</div>
+                  <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center">
+                    {BOT_ICONS[bot.name]}
+                  </div>
                   <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${bot.badgeColor}`}>
                     {bot.badge}
                   </span>

@@ -13,13 +13,24 @@ import {
   ShieldCheck,
   Star,
   Clock,
+  Cpu,
+  Scale,
+  Grid2X2,
+  Sparkles,
 } from "lucide-react";
 import aiBotsHero from "@assets/85583645-8D01-4EFC-881E-D3622216F256_1774297363352.png";
+
+const BOT_ICONS: Record<string, React.ReactNode> = {
+  "AlphaBot Pro":   <Bot className="w-5 h-5 text-primary" />,
+  "Neural Scalper": <Cpu className="w-5 h-5 text-green-500" />,
+  "Delta Hedger":   <Scale className="w-5 h-5 text-blue-500" />,
+  "Quantum Trend":  <Zap className="w-5 h-5 text-amber-500" />,
+  "GridMaster AI":  <Grid2X2 className="w-5 h-5 text-purple-500" />,
+};
 
 const bots = [
   {
     name: "AlphaBot Pro",
-    icon: "🤖",
     strategy: "Multi-Pair Trend Following",
     desc: "Scans dozens of Forex pairs simultaneously and enters on confirmed trend breakouts with adaptive take-profit and stop-loss.",
     monthlyReturn: "+34.2%",
@@ -30,7 +41,6 @@ const bots = [
   },
   {
     name: "Neural Scalper",
-    icon: "🧠",
     strategy: "High-Frequency Scalping",
     desc: "Operates on M1–M5 charts, extracting small consistent profits from micro price movements across major pairs.",
     monthlyReturn: "+21.8%",
@@ -41,7 +51,6 @@ const bots = [
   },
   {
     name: "Delta Hedger",
-    icon: "⚖️",
     strategy: "Market-Neutral Hedging",
     desc: "Simultaneously holds opposing positions on correlated pairs, profiting from divergence while limiting directional exposure.",
     monthlyReturn: "+18.5%",
@@ -52,7 +61,6 @@ const bots = [
   },
   {
     name: "Quantum Trend",
-    icon: "⚡",
     strategy: "Momentum + Volume Confirmation",
     desc: "Combines momentum oscillators with volume analysis to enter high-conviction breakout trades on H1–H4 timeframes.",
     monthlyReturn: "+41.7%",
@@ -63,7 +71,6 @@ const bots = [
   },
   {
     name: "GridMaster AI",
-    icon: "📊",
     strategy: "Adaptive Grid Trading",
     desc: "Places layered buy and sell orders across a price range, systematically capturing profit as the market oscillates.",
     monthlyReturn: "+27.3%",
@@ -198,7 +205,9 @@ export default function PublicAiBotsPage() {
               <div key={bot.name} className="p-6 rounded-2xl bg-card border border-border/50 hover:border-primary/40 hover:shadow-lg transition-all group flex flex-col">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div className="text-3xl">{bot.icon}</div>
+                    <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                      {BOT_ICONS[bot.name]}
+                    </div>
                     <div>
                       <div className="font-bold text-base">{bot.name}</div>
                       <div className="text-xs text-muted-foreground">{bot.strategy}</div>
@@ -236,7 +245,7 @@ export default function PublicAiBotsPage() {
 
             {/* Coming soon card */}
             <div className="p-6 rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors flex flex-col items-center justify-center text-center gap-4 min-h-[260px]">
-              <div className="text-3xl">🔮</div>
+              <Sparkles className="w-10 h-10 text-primary" />
               <div>
                 <div className="font-bold text-lg mb-1">More Bots Coming</div>
                 <div className="text-sm text-muted-foreground">New strategies are added regularly. Sign up to get early access to new bots.</div>
@@ -298,8 +307,13 @@ export default function PublicAiBotsPage() {
               <tbody>
                 {bots.map((bot, i) => (
                   <tr key={bot.name} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                    <td className="px-5 py-4 font-semibold flex items-center gap-2">
-                      <span>{bot.icon}</span> {bot.name}
+                    <td className="px-5 py-4 font-semibold">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                          {BOT_ICONS[bot.name]}
+                        </div>
+                        {bot.name}
+                      </div>
                     </td>
                     <td className="px-5 py-4 text-muted-foreground">{bot.strategy}</td>
                     <td className="px-5 py-4 font-bold text-green-500">{bot.monthlyReturn}</td>
