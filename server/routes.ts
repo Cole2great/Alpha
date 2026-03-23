@@ -307,6 +307,25 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/user/change-password", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      if (!currentPassword || !newPassword || newPassword.length < 8) {
+        return res.status(400).json({ message: "Invalid input. New password must be at least 8 characters." });
+      }
+      const user = await storage.getUserById(req.user.id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const bcryptjs = await import("bcryptjs");
+      const valid = await bcryptjs.compare(currentPassword, user.password);
+      if (!valid) return res.status(400).json({ message: "Current password is incorrect" });
+      const hashed = await bcryptjs.hash(newPassword, 12);
+      await storage.updateUser(req.user.id, { password: hashed });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
   app.get("/api/user/balances", authMiddleware, async (req: Request, res: Response) => {
     try {
       const userBalances = await storage.getBalances(req.user.id);

@@ -5,17 +5,41 @@ import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Bot, TrendingUp, ChevronRight, Activity, Play, Pause, PlusCircle, History, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Link } from "wouter";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Bot, TrendingUp, ChevronRight, Activity, Pause,
+  PlusCircle, History, Zap, Cpu, Scale, Grid2X2,
+} from "lucide-react";
+import { Link } from "wouter";
+
+const BOT_ICON: Record<string, React.ReactNode> = {
+  "AlphaBot Pro":   <Bot className="w-6 h-6" />,
+  "Neural Scalper": <Cpu className="w-6 h-6" />,
+  "Delta Hedger":   <Scale className="w-6 h-6" />,
+  "Quantum Trend":  <Zap className="w-6 h-6" />,
+  "GridMaster AI":  <Grid2X2 className="w-6 h-6" />,
+};
 
 export default function AIBots() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedBotId, setSelectedBotId] = useState<number | null>(null);
+  const [selectedBotName, setSelectedBotName] = useState("");
+  const [amount, setAmount] = useState("");
 
   const { data: bots = [], isLoading: botsLoading } = useQuery<any[]>({ queryKey: ["/api/ai-bots"] });
   const { data: subscriptions = [], isLoading: subsLoading } = useQuery<any[]>({ queryKey: ["/api/ai-bots/subscriptions"] });
+  const { data: balances = [] } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
+
+  const botBalance = (balances as any[]).find((b: any) => b.type === "bot");
 
   const subscribeMutation = useMutation({
     mutationFn: (data: { botId: number; amount: number }) => apiRequest("POST", "/api/ai-bots/subscribe", data),
@@ -23,6 +47,8 @@ export default function AIBots() {
       toast({ title: "Bot Activated", description: "AI bot is now trading for you." });
       queryClient.invalidateQueries({ queryKey: ["/api/ai-bots/subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
+      setDialogOpen(false);
+      setAmount("");
     },
     onError: (err: any) => {
       toast({ variant: "destructive", title: "Activation Failed", description: err.message });
@@ -32,7 +58,7 @@ export default function AIBots() {
   const unsubscribeMutation = useMutation({
     mutationFn: (id: number) => apiRequest("POST", `/api/ai-bots/unsubscribe/${id}`),
     onSuccess: () => {
-      toast({ title: "Bot Stopped", description: "AI bot has been deactivated." });
+      toast({ title: "Bot Stopped", description: "AI bot has been deactivated. Funds returned." });
       queryClient.invalidateQueries({ queryKey: ["/api/ai-bots/subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
     },
@@ -41,11 +67,20 @@ export default function AIBots() {
     },
   });
 
-  const handleActivate = (botId: number) => {
-    const amount = prompt("Enter amount to allocate (USD):");
-    if (amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0) {
-      subscribeMutation.mutate({ botId, amount: parseFloat(amount) });
+  const openActivateDialog = (botId: number, botName: string) => {
+    setSelectedBotId(botId);
+    setSelectedBotName(botName);
+    setAmount("");
+    setDialogOpen(true);
+  };
+
+  const handleActivate = () => {
+    const num = parseFloat(amount);
+    if (isNaN(num) || num <= 0) {
+      toast({ variant: "destructive", title: "Invalid amount", description: "Please enter a valid amount." });
+      return;
     }
+    if (selectedBotId !== null) subscribeMutation.mutate({ botId: selectedBotId, amount: num });
   };
 
   const activeSubscriptions = subscriptions.filter((s: any) => s.isActive);
@@ -63,6 +98,7 @@ export default function AIBots() {
         </div>
       </div>
 
+      {/* Active Bots */}
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-display font-bold flex items-center gap-2">
@@ -79,8 +115,9 @@ export default function AIBots() {
               <CardContent className="p-6"><Skeleton className="h-20 w-full" /></CardContent>
             </Card>
           ) : activeSubscriptions.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <p>No active bot subscriptions</p>
+            <div className="text-center py-10 text-muted-foreground border border-dashed border-border/50 rounded-2xl">
+              <Bot className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p>No active bot subscriptions — activate one below.</p>
             </div>
           ) : (
             activeSubscriptions.map((sub: any) => {
@@ -88,13 +125,16 @@ export default function AIBots() {
               const allocated = parseFloat(sub.allocatedAmount || "0");
               const pnl = parseFloat(sub.currentPnl || "0");
               const dailyAvg = allocated > 0 ? ((pnl / allocated) * 100 / 30).toFixed(2) : "0.00";
+              const BotIcon = BOT_ICON[bot?.name || ""] ?? <Bot className="w-10 h-10" />;
               return (
                 <Card key={`active-${sub.id}`} className="border-success/20 bg-success/5 overflow-hidden" data-testid={`card-active-bot-${sub.id}`}>
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row gap-6 items-center">
                       <div className="flex-1 flex items-center gap-6">
                         <div className="p-4 rounded-2xl bg-success/10 text-success">
-                          <Bot className="w-10 h-10" />
+                          <div className="w-10 h-10 flex items-center justify-center">
+                            {BotIcon}
+                          </div>
                         </div>
                         <div className="space-y-1">
                           <Link href={`/platform/ai-bots/${bot?.id || sub.botId}`}>
@@ -102,37 +142,42 @@ export default function AIBots() {
                           </Link>
                           <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase font-bold tracking-wider">
                             <span className="flex items-center gap-1"><History className="w-3 h-3" /> Since {new Date(sub.subscribedAt).toLocaleDateString()}</span>
-                            <span className="flex items-center gap-1 text-success"><Activity className="w-3 h-3" /> Live Execution</span>
+                            <span className="flex items-center gap-1 text-success"><Activity className="w-3 h-3 animate-pulse" /> Live</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex gap-8 px-8 border-x border-success/10 hidden lg:flex">
+                      <div className="hidden lg:flex gap-8 px-8 border-x border-success/10">
                         <div className="text-center">
                           <div className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Allocated</div>
                           <div className="text-xl font-bold font-display">${allocated.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                         </div>
                         <div className="text-center">
                           <div className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Net Profit</div>
-                          <div className={`text-xl font-bold font-display ${pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
-                            {pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}
+                          <div className={`text-xl font-bold font-display ${pnl >= 0 ? "text-success" : "text-destructive"}`}>
+                            {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
                           </div>
                         </div>
                         <div className="text-center">
                           <div className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Daily Avg</div>
-                          <div className={`text-xl font-bold font-display ${parseFloat(dailyAvg) >= 0 ? 'text-success' : 'text-destructive'}`}>
-                            {parseFloat(dailyAvg) >= 0 ? '+' : ''}{dailyAvg}%
+                          <div className={`text-xl font-bold font-display ${parseFloat(dailyAvg) >= 0 ? "text-success" : "text-destructive"}`}>
+                            {parseFloat(dailyAvg) >= 0 ? "+" : ""}{dailyAvg}%
                           </div>
                         </div>
                       </div>
 
                       <div className="flex gap-3 w-full md:w-auto">
-                        <Button className="flex-1 bg-success hover:bg-success/90 text-white font-bold h-12" size="sm" data-testid={`button-topup-bot-${sub.id}`}>
+                        <Button
+                          className="flex-1 bg-success hover:bg-success/90 text-white font-bold h-12"
+                          size="sm"
+                          onClick={() => openActivateDialog(bot?.id || sub.botId, bot?.name || "Bot")}
+                          data-testid={`button-topup-bot-${sub.id}`}
+                        >
                           <PlusCircle className="w-4 h-4 mr-2" /> Top Up
                         </Button>
-                        <Button 
-                          variant="outline" 
-                          className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold h-12" 
+                        <Button
+                          variant="outline"
+                          className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold h-12"
                           size="sm"
                           onClick={() => unsubscribeMutation.mutate(sub.id)}
                           disabled={unsubscribeMutation.isPending}
@@ -155,6 +200,7 @@ export default function AIBots() {
         </div>
       </section>
 
+      {/* Bot Catalog */}
       <section className="space-y-6 pt-8">
         <h2 className="text-2xl font-display font-bold">Bot Catalog</h2>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -171,29 +217,30 @@ export default function AIBots() {
             ))
           ) : (
             bots.map((bot: any) => {
-              const monthlyReturn = parseFloat(bot.monthlyReturn || "0");
-              const winRate = parseFloat(bot.winRate || "0");
-              const risk = bot.riskLevel || "Medium";
+              const totalReturn = parseFloat(bot.totalReturn || "0");
+              const accuracy = parseFloat(bot.accuracy || "0");
+              const risk = bot.riskLevel || "medium";
+              const BotIcon = BOT_ICON[bot.name] ?? <Bot className="w-6 h-6" />;
               return (
-                <motion.div 
+                <motion.div
                   key={bot.id}
                   whileHover={{ y: -5 }}
                   transition={{ type: "spring", stiffness: 300 }}
                 >
                   <Card className="border-border/50 bg-card/50 overflow-hidden group" data-testid={`card-bot-${bot.id}`}>
                     <div className="h-2 bg-primary/20 w-full">
-                      <motion.div 
+                      <motion.div
                         initial={{ width: 0 }}
-                        animate={{ width: `${winRate}%` }}
+                        animate={{ width: `${accuracy}%` }}
                         className="h-full bg-primary"
                       />
                     </div>
                     <CardContent className="p-6 space-y-6">
                       <div className="flex items-start justify-between">
                         <Link href={`/platform/ai-bots/${bot.id}`} className="p-3 rounded-2xl bg-primary/10 text-primary cursor-pointer hover:scale-110 transition-transform">
-                          <Bot className="w-6 h-6" />
+                          {BotIcon}
                         </Link>
-                        <Badge variant="outline" className="uppercase tracking-widest text-[10px]">
+                        <Badge variant="outline" className="uppercase tracking-widest text-[10px] capitalize">
                           {risk} Risk
                         </Badge>
                       </div>
@@ -202,30 +249,24 @@ export default function AIBots() {
                         <Link href={`/platform/ai-bots/${bot.id}`}>
                           <h3 className="text-xl font-bold font-display cursor-pointer hover:text-primary transition-colors">{bot.name}</h3>
                         </Link>
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {bot.description}
-                        </p>
+                        <p className="text-sm text-muted-foreground line-clamp-2">{bot.description}</p>
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1 text-center bg-muted/30 p-3 rounded-xl">
                           <span className="text-[10px] text-muted-foreground uppercase font-bold">Monthly ROI</span>
-                          <div className="text-lg font-bold text-success">
-                            +{monthlyReturn}%
-                          </div>
+                          <div className="text-lg font-bold text-success">+{totalReturn.toFixed(1)}%</div>
                         </div>
                         <div className="space-y-1 text-center bg-muted/30 p-3 rounded-xl">
-                          <span className="text-[10px] text-muted-foreground uppercase font-bold">Win Rate</span>
-                          <div className="text-lg font-bold">
-                            {winRate}%
-                          </div>
+                          <span className="text-[10px] text-muted-foreground uppercase font-bold">Accuracy</span>
+                          <div className="text-lg font-bold">{accuracy.toFixed(1)}%</div>
                         </div>
                       </div>
 
                       <div className="flex gap-2">
-                        <Button 
+                        <Button
                           className="flex-1 bg-primary hover:bg-primary/90 text-white transition-all h-12 font-bold shadow-lg shadow-primary/20"
-                          onClick={() => handleActivate(bot.id)}
+                          onClick={() => openActivateDialog(bot.id, bot.name)}
                           disabled={subscribeMutation.isPending}
                           data-testid={`button-activate-bot-${bot.id}`}
                         >
@@ -245,6 +286,44 @@ export default function AIBots() {
           )}
         </div>
       </section>
+
+      {/* Activate Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Activate {selectedBotName}</DialogTitle>
+            <DialogDescription>
+              Allocate funds from your AI Bot balance to start this algorithm.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {botBalance && (
+              <div className="text-sm text-muted-foreground bg-muted/40 rounded-lg p-3">
+                Available bot balance:{" "}
+                <span className="font-bold text-foreground">
+                  ${parseFloat(botBalance.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label>Amount (USD)</Label>
+              <Input
+                type="number"
+                placeholder="e.g. 500"
+                min="10"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleActivate} disabled={subscribeMutation.isPending}>
+              {subscribeMutation.isPending ? "Activating..." : "Activate Bot"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -6,23 +6,38 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Copy, Users, TrendingUp, ChevronRight, Play, Pause, PlusCircle, History } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Copy, Users, TrendingUp, ChevronRight, Play, Pause,
+  PlusCircle, History, ShieldCheck,
+} from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer } from "recharts";
 import { Link } from "wouter";
-import { Skeleton } from "@/components/ui/skeleton";
 
-const generateChartData = (trend: number) => {
-  return Array.from({ length: 20 }, (_, i) => ({
-    value: 100 + (i * trend) + (Math.random() * 20 - 10)
+const generateChartData = (trend: number) =>
+  Array.from({ length: 20 }, (_, i) => ({
+    value: 100 + i * trend + (Math.random() * 20 - 10),
   }));
-};
 
 export default function CopyTrading() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedTraderId, setSelectedTraderId] = useState<number | null>(null);
+  const [selectedTraderName, setSelectedTraderName] = useState("");
+  const [amount, setAmount] = useState("");
 
   const { data: traders = [], isLoading: tradersLoading } = useQuery<any[]>({ queryKey: ["/api/copy-trading/traders"] });
   const { data: subscriptions = [], isLoading: subsLoading } = useQuery<any[]>({ queryKey: ["/api/copy-trading/subscriptions"] });
+  const { data: balances = [] } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
+
+  const copyBalance = (balances as any[]).find((b: any) => b.type === "copy");
 
   const subscribeMutation = useMutation({
     mutationFn: (data: { traderId: number; amount: number }) => apiRequest("POST", "/api/copy-trading/subscribe", data),
@@ -30,6 +45,8 @@ export default function CopyTrading() {
       toast({ title: "Subscribed", description: "You are now copying this trader." });
       queryClient.invalidateQueries({ queryKey: ["/api/copy-trading/subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
+      setDialogOpen(false);
+      setAmount("");
     },
     onError: (err: any) => {
       toast({ variant: "destructive", title: "Subscribe Failed", description: err.message });
@@ -39,7 +56,7 @@ export default function CopyTrading() {
   const unsubscribeMutation = useMutation({
     mutationFn: (id: number) => apiRequest("POST", `/api/copy-trading/unsubscribe/${id}`),
     onSuccess: () => {
-      toast({ title: "Unsubscribed", description: "Copy trading stopped." });
+      toast({ title: "Unsubscribed", description: "Copy trading stopped. Funds returned." });
       queryClient.invalidateQueries({ queryKey: ["/api/copy-trading/subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
     },
@@ -48,11 +65,20 @@ export default function CopyTrading() {
     },
   });
 
-  const handleStartCopying = (traderId: number) => {
-    const amount = prompt("Enter amount to allocate (USD):");
-    if (amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0) {
-      subscribeMutation.mutate({ traderId, amount: parseFloat(amount) });
+  const openDialog = (traderId: number, traderName: string) => {
+    setSelectedTraderId(traderId);
+    setSelectedTraderName(traderName);
+    setAmount("");
+    setDialogOpen(true);
+  };
+
+  const handleSubscribe = () => {
+    const num = parseFloat(amount);
+    if (isNaN(num) || num <= 0) {
+      toast({ variant: "destructive", title: "Invalid amount", description: "Please enter a valid amount." });
+      return;
     }
+    if (selectedTraderId !== null) subscribeMutation.mutate({ traderId: selectedTraderId, amount: num });
   };
 
   const activeSubscriptions = subscriptions.filter((s: any) => s.isActive);
@@ -60,14 +86,13 @@ export default function CopyTrading() {
   return (
     <div className="container p-4 md:p-6 space-y-12 max-w-7xl mx-auto">
       <div className="text-center space-y-4">
-        <h1 className="text-4xl font-display font-bold text-gradient-blue">
-          Copy Trading
-        </h1>
+        <h1 className="text-4xl font-display font-bold text-gradient-blue">Copy Trading</h1>
         <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
           Automatically mirror the world's best traders and earn passive income with precision execution.
         </p>
       </div>
 
+      {/* Active Subscriptions */}
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-display font-bold flex items-center gap-2">
@@ -77,7 +102,7 @@ export default function CopyTrading() {
             {activeSubscriptions.length} Strategies Running
           </Badge>
         </div>
-        
+
         <div className="grid gap-6 md:grid-cols-2">
           {subsLoading ? (
             Array.from({ length: 2 }).map((_, i) => (
@@ -89,8 +114,9 @@ export default function CopyTrading() {
               </Card>
             ))
           ) : activeSubscriptions.length === 0 ? (
-            <div className="col-span-2 text-center py-8 text-muted-foreground">
-              <p>No active copy trading subscriptions</p>
+            <div className="col-span-2 text-center py-10 text-muted-foreground border border-dashed border-border/50 rounded-2xl">
+              <Copy className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p>No active copy trading subscriptions — browse traders below.</p>
             </div>
           ) : (
             activeSubscriptions.map((sub: any) => {
@@ -126,25 +152,30 @@ export default function CopyTrading() {
                       </div>
                       <div className="space-y-1">
                         <div className="text-[10px] uppercase text-muted-foreground font-bold">Profit</div>
-                        <div className={`text-lg font-bold font-display ${pnl >= 0 ? 'text-success' : 'text-destructive'}`}>
-                          {pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}
+                        <div className={`text-lg font-bold font-display ${pnl >= 0 ? "text-success" : "text-destructive"}`}>
+                          {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
                         </div>
                       </div>
                       <div className="space-y-1">
                         <div className="text-[10px] uppercase text-muted-foreground font-bold">ROI</div>
-                        <div className={`text-lg font-bold font-display ${roi >= 0 ? 'text-success' : 'text-destructive'}`}>
-                          {roi >= 0 ? '+' : ''}{roi.toFixed(1)}%
+                        <div className={`text-lg font-bold font-display ${roi >= 0 ? "text-success" : "text-destructive"}`}>
+                          {roi >= 0 ? "+" : ""}{roi.toFixed(1)}%
                         </div>
                       </div>
                     </div>
 
                     <div className="flex gap-3">
-                      <Button className="flex-1 bg-primary text-white font-bold h-11" size="sm" data-testid={`button-increase-copy-${sub.id}`}>
+                      <Button
+                        className="flex-1 bg-primary text-white font-bold h-11"
+                        size="sm"
+                        onClick={() => openDialog(trader?.id || sub.traderId, trader?.name || "Trader")}
+                        data-testid={`button-increase-copy-${sub.id}`}
+                      >
                         <PlusCircle className="w-4 h-4 mr-2" /> Increase
                       </Button>
-                      <Button 
-                        variant="outline" 
-                        className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold h-11" 
+                      <Button
+                        variant="outline"
+                        className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold h-11"
                         size="sm"
                         onClick={() => unsubscribeMutation.mutate(sub.id)}
                         disabled={unsubscribeMutation.isPending}
@@ -166,6 +197,7 @@ export default function CopyTrading() {
         </div>
       </section>
 
+      {/* Trader Grid */}
       <section className="space-y-6 pt-8">
         <h2 className="text-2xl font-display font-bold">Recommended Traders</h2>
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
@@ -184,7 +216,8 @@ export default function CopyTrading() {
               const totalReturn = parseFloat(trader.totalReturn || "0");
               const winRate = parseFloat(trader.winRate || "0");
               const totalCopiers = trader.totalCopiers || 0;
-              const risk = trader.riskLevel || "Medium";
+              const risk = trader.riskLevel || "medium";
+              const isAlreadyCopying = activeSubscriptions.some((s: any) => s.traderId === trader.id);
               return (
                 <Card key={trader.id} className="relative overflow-hidden border-border/50 bg-card/40 hover:bg-card/60 transition-all duration-300 group" data-testid={`card-trader-${trader.id}`}>
                   <div className="absolute inset-x-0 top-0 h-48 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
@@ -194,7 +227,7 @@ export default function CopyTrading() {
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
-                  
+
                   <div className="p-6 pt-12 flex flex-col items-center text-center relative z-10">
                     <Link href={`/platform/copy-trading/${trader.id}`} className="relative mb-6 cursor-pointer hover:scale-105 transition-transform">
                       <Avatar className="w-24 h-24 border-4 border-background shadow-2xl ring-2 ring-primary/20">
@@ -206,41 +239,52 @@ export default function CopyTrading() {
                       </div>
                     </Link>
 
-                    <div className="space-y-1 mb-6">
+                    <div className="space-y-1 mb-4">
                       <Link href={`/platform/copy-trading/${trader.id}`}>
                         <h3 className="font-bold text-2xl font-display tracking-tight cursor-pointer hover:text-primary transition-colors">{trader.name}</h3>
                       </Link>
-                      <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground font-medium uppercase tracking-wider">
-                        <Users className="w-3 h-3 text-primary" /> {totalCopiers} Global Copiers
+                      <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground font-medium uppercase tracking-wider">
+                        <span className="flex items-center gap-1">
+                          <Users className="w-3 h-3 text-primary" /> {totalCopiers} Copiers
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <ShieldCheck className="w-3 h-3 text-primary" /> {winRate.toFixed(1)}% Win
+                        </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4 w-full mb-8">
-                      <div className="bg-muted/40 backdrop-blur-sm p-4 rounded-2xl border border-white/5 shadow-inner text-center">
+                    <div className="grid grid-cols-2 gap-4 w-full mb-6">
+                      <div className="bg-muted/40 p-4 rounded-2xl border border-white/5 text-center">
                         <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">Return (30d)</div>
-                        <div className="text-2xl font-display font-black text-success">+{totalReturn}%</div>
+                        <div className="text-2xl font-display font-black text-success">+{totalReturn.toFixed(1)}%</div>
                       </div>
-                      <div className="bg-muted/40 backdrop-blur-sm p-4 rounded-2xl border border-white/5 shadow-inner text-center">
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">Risk Index</div>
-                        <div className="text-2xl font-display font-black text-foreground">{risk === 'High' ? '09' : risk === 'Medium' ? '05' : '02'}</div>
+                      <div className="bg-muted/40 p-4 rounded-2xl border border-white/5 text-center">
+                        <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1 capitalize">Risk</div>
+                        <div className={`text-2xl font-display font-black capitalize ${risk === "high" ? "text-destructive" : risk === "low" ? "text-success" : "text-warning"}`}>{risk}</div>
                       </div>
                     </div>
 
-                    <div className="flex gap-2 w-full">
-                      <Button 
-                        className="flex-1 h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-lg rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]"
-                        onClick={() => handleStartCopying(trader.id)}
-                        disabled={subscribeMutation.isPending}
-                        data-testid={`button-start-copying-${trader.id}`}
-                      >
-                        Start Copying
-                      </Button>
-                      <Link href={`/platform/copy-trading/${trader.id}`}>
-                        <Button variant="outline" className="h-14 px-4 border-border/50 hover:bg-accent font-bold rounded-2xl">
-                          View Stats
+                    {isAlreadyCopying ? (
+                      <Badge className="w-full py-3 bg-success/10 text-success border border-success/20 text-sm font-bold">
+                        Already Copying
+                      </Badge>
+                    ) : (
+                      <div className="flex gap-2 w-full">
+                        <Button
+                          className="flex-1 h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-base rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]"
+                          onClick={() => openDialog(trader.id, trader.name)}
+                          disabled={subscribeMutation.isPending}
+                          data-testid={`button-start-copying-${trader.id}`}
+                        >
+                          Start Copying
                         </Button>
-                      </Link>
-                    </div>
+                        <Link href={`/platform/copy-trading/${trader.id}`}>
+                          <Button variant="outline" className="h-14 px-4 border-border/50 hover:bg-accent font-bold rounded-2xl">
+                            Stats
+                          </Button>
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 </Card>
               );
@@ -248,6 +292,44 @@ export default function CopyTrading() {
           )}
         </div>
       </section>
+
+      {/* Subscribe Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Copy {selectedTraderName}</DialogTitle>
+            <DialogDescription>
+              Allocate funds from your copy trading balance to mirror this trader's positions.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {copyBalance && (
+              <div className="text-sm text-muted-foreground bg-muted/40 rounded-lg p-3">
+                Available copy balance:{" "}
+                <span className="font-bold text-foreground">
+                  ${parseFloat(copyBalance.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label>Amount (USD)</Label>
+              <Input
+                type="number"
+                placeholder="e.g. 500"
+                min="10"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSubscribe} disabled={subscribeMutation.isPending}>
+              {subscribeMutation.isPending ? "Processing..." : "Start Copying"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
