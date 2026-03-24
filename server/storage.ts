@@ -58,6 +58,7 @@ export interface IStorage {
 
   getCopySubscriptions(userId: string): Promise<CopySubscription[]>;
   getCopySubscription(id: number): Promise<CopySubscription | undefined>;
+  getActiveCopySubscriptionForUser(userId: string, traderId: number): Promise<CopySubscription | undefined>;
   getActiveSubscriptionsForTrader(traderId: number): Promise<CopySubscription[]>;
   createCopySubscription(data: InsertCopySubscription): Promise<CopySubscription>;
   updateCopySubscription(id: number, data: Partial<CopySubscription>): Promise<CopySubscription | undefined>;
@@ -69,6 +70,7 @@ export interface IStorage {
 
   getBotSubscriptions(userId: string): Promise<BotSubscription[]>;
   getBotSubscription(id: number): Promise<BotSubscription | undefined>;
+  getActiveBotSubscriptionForUser(userId: string, botId: number): Promise<BotSubscription | undefined>;
   getActiveSubscriptionsForBot(botId: number): Promise<BotSubscription[]>;
   createBotSubscription(data: InsertBotSubscription): Promise<BotSubscription>;
   updateBotSubscription(id: number, data: Partial<BotSubscription>): Promise<BotSubscription | undefined>;
@@ -255,6 +257,13 @@ export class DatabaseStorage implements IStorage {
     return sub;
   }
 
+  async getActiveCopySubscriptionForUser(userId: string, traderId: number): Promise<CopySubscription | undefined> {
+    const [sub] = await db.select().from(copySubscriptions).where(
+      and(eq(copySubscriptions.userId, userId), eq(copySubscriptions.traderId, traderId), eq(copySubscriptions.isActive, true))
+    );
+    return sub;
+  }
+
   async getActiveSubscriptionsForTrader(traderId: number): Promise<CopySubscription[]> {
     return await db.select().from(copySubscriptions).where(and(eq(copySubscriptions.traderId, traderId), eq(copySubscriptions.isActive, true)));
   }
@@ -294,6 +303,13 @@ export class DatabaseStorage implements IStorage {
 
   async getBotSubscription(id: number): Promise<BotSubscription | undefined> {
     const [sub] = await db.select().from(botSubscriptions).where(eq(botSubscriptions.id, id));
+    return sub;
+  }
+
+  async getActiveBotSubscriptionForUser(userId: string, botId: number): Promise<BotSubscription | undefined> {
+    const [sub] = await db.select().from(botSubscriptions).where(
+      and(eq(botSubscriptions.userId, userId), eq(botSubscriptions.botId, botId), eq(botSubscriptions.isActive, true))
+    );
     return sub;
   }
 

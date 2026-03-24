@@ -396,7 +396,7 @@ function CopyTradersTab() {
   const [showCreate, setShowCreate] = useState(false);
   const [tradeDialog, setTradeDialog] = useState<number | null>(null);
   const [form, setForm] = useState({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0" });
-  const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", lotSize: "0.1" });
+  const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", pnlType: "profit", pnlAmount: "" });
 
   const createTrader = useMutation({
     mutationFn: async (data: any) => {
@@ -514,25 +514,51 @@ function CopyTradersTab() {
                           </Button>
                         </DialogTrigger>
                         <DialogContent>
-                          <DialogHeader><DialogTitle>Execute Copy Trade for {t.name}</DialogTitle></DialogHeader>
+                          <DialogHeader>
+                            <DialogTitle>Add Trade for {t.name}</DialogTitle>
+                            <p className="text-sm text-muted-foreground pt-1">PnL will be distributed proportionally to all users copying this trader and their balances updated instantly.</p>
+                          </DialogHeader>
                           <div className="space-y-3">
-                            <Input placeholder="Symbol (e.g. EURUSD)" value={tradeForm.symbol} onChange={(e) => setTradeForm({ ...tradeForm, symbol: e.target.value })} data-testid="input-copy-symbol" />
-                            <Select value={tradeForm.side} onValueChange={(v) => setTradeForm({ ...tradeForm, side: v })}>
-                              <SelectTrigger data-testid="select-copy-side"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="buy">Buy</SelectItem>
-                                <SelectItem value="sell">Sell</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            <Input type="number" step="0.01" placeholder="Lot Size" value={tradeForm.lotSize} onChange={(e) => setTradeForm({ ...tradeForm, lotSize: e.target.value })} data-testid="input-copy-lots" />
+                            <div className="space-y-1">
+                              <label className="text-xs font-bold uppercase text-muted-foreground">Market Pair</label>
+                              <Input placeholder="e.g. EURUSD, BTCUSD" value={tradeForm.symbol} onChange={(e) => setTradeForm({ ...tradeForm, symbol: e.target.value.toUpperCase() })} data-testid="input-copy-symbol" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-xs font-bold uppercase text-muted-foreground">Direction</label>
+                                <Select value={tradeForm.side} onValueChange={(v) => setTradeForm({ ...tradeForm, side: v })}>
+                                  <SelectTrigger data-testid="select-copy-side"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="buy">Buy</SelectItem>
+                                    <SelectItem value="sell">Sell</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-xs font-bold uppercase text-muted-foreground">Result</label>
+                                <Select value={tradeForm.pnlType} onValueChange={(v) => setTradeForm({ ...tradeForm, pnlType: v })}>
+                                  <SelectTrigger data-testid="select-copy-pnltype"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="profit">Profit</SelectItem>
+                                    <SelectItem value="loss">Loss</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs font-bold uppercase text-muted-foreground">Total PnL Amount (USD)</label>
+                              <Input type="number" step="0.01" min="0.01" placeholder="e.g. 250.00" value={tradeForm.pnlAmount} onChange={(e) => setTradeForm({ ...tradeForm, pnlAmount: e.target.value })} data-testid="input-copy-pnl" />
+                              <p className="text-xs text-muted-foreground">This amount is split proportionally across all active subscribers.</p>
+                            </div>
                           </div>
                           <DialogFooter>
+                            <Button variant="outline" onClick={() => setTradeDialog(null)}>Cancel</Button>
                             <Button
-                              onClick={() => executeTrade.mutate({ traderId: t.id, ...tradeForm, lotSize: parseFloat(tradeForm.lotSize) })}
-                              disabled={executeTrade.isPending}
+                              onClick={() => executeTrade.mutate({ traderId: t.id, ...tradeForm, pnlAmount: parseFloat(tradeForm.pnlAmount) })}
+                              disabled={executeTrade.isPending || !tradeForm.symbol || !tradeForm.pnlAmount}
                               data-testid="btn-exec-copy-trade"
                             >
-                              {executeTrade.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Execute
+                              {executeTrade.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Apply Trade
                             </Button>
                           </DialogFooter>
                         </DialogContent>
@@ -565,7 +591,7 @@ function AiBotsTab() {
   const [showCreate, setShowCreate] = useState(false);
   const [tradeDialog, setTradeDialog] = useState<number | null>(null);
   const [form, setForm] = useState({ name: "", description: "", strategy: "", riskLevel: "medium", totalReturn: "0", accuracy: "0" });
-  const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", lotSize: "0.1" });
+  const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", pnlType: "profit", pnlAmount: "" });
 
   const createBot = useMutation({
     mutationFn: async (data: any) => {
@@ -682,25 +708,51 @@ function AiBotsTab() {
                           </Button>
                         </DialogTrigger>
                         <DialogContent>
-                          <DialogHeader><DialogTitle>Execute Bot Trade for {b.name}</DialogTitle></DialogHeader>
+                          <DialogHeader>
+                            <DialogTitle>Add Trade for {b.name}</DialogTitle>
+                            <p className="text-sm text-muted-foreground pt-1">PnL will be distributed proportionally to all users running this bot and their balances updated instantly.</p>
+                          </DialogHeader>
                           <div className="space-y-3">
-                            <Input placeholder="Symbol (e.g. EURUSD)" value={tradeForm.symbol} onChange={(e) => setTradeForm({ ...tradeForm, symbol: e.target.value })} data-testid="input-bot-trade-symbol" />
-                            <Select value={tradeForm.side} onValueChange={(v) => setTradeForm({ ...tradeForm, side: v })}>
-                              <SelectTrigger data-testid="select-bot-trade-side"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="buy">Buy</SelectItem>
-                                <SelectItem value="sell">Sell</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            <Input type="number" step="0.01" placeholder="Lot Size" value={tradeForm.lotSize} onChange={(e) => setTradeForm({ ...tradeForm, lotSize: e.target.value })} data-testid="input-bot-trade-lots" />
+                            <div className="space-y-1">
+                              <label className="text-xs font-bold uppercase text-muted-foreground">Market Pair</label>
+                              <Input placeholder="e.g. EURUSD, BTCUSD" value={tradeForm.symbol} onChange={(e) => setTradeForm({ ...tradeForm, symbol: e.target.value.toUpperCase() })} data-testid="input-bot-trade-symbol" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-xs font-bold uppercase text-muted-foreground">Direction</label>
+                                <Select value={tradeForm.side} onValueChange={(v) => setTradeForm({ ...tradeForm, side: v })}>
+                                  <SelectTrigger data-testid="select-bot-trade-side"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="buy">Buy</SelectItem>
+                                    <SelectItem value="sell">Sell</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-xs font-bold uppercase text-muted-foreground">Result</label>
+                                <Select value={tradeForm.pnlType} onValueChange={(v) => setTradeForm({ ...tradeForm, pnlType: v })}>
+                                  <SelectTrigger data-testid="select-bot-trade-pnltype"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="profit">Profit</SelectItem>
+                                    <SelectItem value="loss">Loss</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs font-bold uppercase text-muted-foreground">Total PnL Amount (USD)</label>
+                              <Input type="number" step="0.01" min="0.01" placeholder="e.g. 250.00" value={tradeForm.pnlAmount} onChange={(e) => setTradeForm({ ...tradeForm, pnlAmount: e.target.value })} data-testid="input-bot-trade-pnl" />
+                              <p className="text-xs text-muted-foreground">This amount is split proportionally across all active subscribers.</p>
+                            </div>
                           </div>
                           <DialogFooter>
+                            <Button variant="outline" onClick={() => setTradeDialog(null)}>Cancel</Button>
                             <Button
-                              onClick={() => executeTrade.mutate({ botId: b.id, ...tradeForm, lotSize: parseFloat(tradeForm.lotSize) })}
-                              disabled={executeTrade.isPending}
+                              onClick={() => executeTrade.mutate({ botId: b.id, ...tradeForm, pnlAmount: parseFloat(tradeForm.pnlAmount) })}
+                              disabled={executeTrade.isPending || !tradeForm.symbol || !tradeForm.pnlAmount}
                               data-testid="btn-exec-bot-trade"
                             >
-                              {executeTrade.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Execute
+                              {executeTrade.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Apply Trade
                             </Button>
                           </DialogFooter>
                         </DialogContent>

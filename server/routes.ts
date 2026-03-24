@@ -801,28 +801,39 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Insufficient copy balance" });
       }
 
+      // Deduct from balance
       const newBalance = new Decimal(balance.amount).minus(amount).toString();
       await storage.updateBalance(req.user.id, "copy", newBalance);
 
-      const subscription = await storage.createCopySubscription({
-        userId: req.user.id,
-        traderId,
-        allocatedAmount: new Decimal(amount).toString(),
-      });
-
-      const trader = await storage.getCopyTrader(traderId);
-      if (trader) {
-        await storage.updateCopyTrader(traderId, {
-          totalCopiers: (trader.totalCopiers || 0) + 1,
+      // Check for existing active subscription — if found, top up instead of creating new
+      const existing = await storage.getActiveCopySubscriptionForUser(req.user.id, traderId);
+      let subscription;
+      if (existing) {
+        const newAllocation = new Decimal(existing.allocatedAmount).plus(amount).toString();
+        subscription = await storage.updateCopySubscription(existing.id, { allocatedAmount: newAllocation });
+        await storage.createNotification({
+          userId: req.user.id,
+          title: "Copy Trading",
+          message: `Added $${amount} to your copy subscription. New total: $${newAllocation}`,
+          type: "info",
+        });
+      } else {
+        subscription = await storage.createCopySubscription({
+          userId: req.user.id,
+          traderId,
+          allocatedAmount: new Decimal(amount).toString(),
+        });
+        const trader = await storage.getCopyTrader(traderId);
+        if (trader) {
+          await storage.updateCopyTrader(traderId, { totalCopiers: (trader.totalCopiers || 0) + 1 });
+        }
+        await storage.createNotification({
+          userId: req.user.id,
+          title: "Copy Trading",
+          message: `Subscribed to copy trader with $${amount}`,
+          type: "info",
         });
       }
-
-      await storage.createNotification({
-        userId: req.user.id,
-        title: "Copy Trading",
-        message: `Subscribed to trader with $${amount}`,
-        type: "info",
-      });
 
       res.status(201).json(subscription);
     } catch (error: any) {
@@ -913,21 +924,35 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Insufficient bot balance" });
       }
 
+      // Deduct from balance
       const newBalance = new Decimal(balance.amount).minus(amount).toString();
       await storage.updateBalance(req.user.id, "bot", newBalance);
 
-      const subscription = await storage.createBotSubscription({
-        userId: req.user.id,
-        botId,
-        allocatedAmount: new Decimal(amount).toString(),
-      });
-
-      await storage.createNotification({
-        userId: req.user.id,
-        title: "AI Bot",
-        message: `Subscribed to AI bot with $${amount}`,
-        type: "info",
-      });
+      // Check for existing active subscription — if found, top up instead of creating new
+      const existing = await storage.getActiveBotSubscriptionForUser(req.user.id, botId);
+      let subscription;
+      if (existing) {
+        const newAllocation = new Decimal(existing.allocatedAmount).plus(amount).toString();
+        subscription = await storage.updateBotSubscription(existing.id, { allocatedAmount: newAllocation });
+        await storage.createNotification({
+          userId: req.user.id,
+          title: "AI Bot",
+          message: `Added $${amount} to your bot allocation. New total: $${newAllocation}`,
+          type: "info",
+        });
+      } else {
+        subscription = await storage.createBotSubscription({
+          userId: req.user.id,
+          botId,
+          allocatedAmount: new Decimal(amount).toString(),
+        });
+        await storage.createNotification({
+          userId: req.user.id,
+          title: "AI Bot",
+          message: `Activated AI bot with $${amount}`,
+          type: "info",
+        });
+      }
 
       res.status(201).json(subscription);
     } catch (error: any) {
@@ -1137,46 +1162,88 @@ export async function registerRoutes(
 
   app.post("/api/admin/copy-trading/trade", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
     try {
-      const { traderId, symbol, side, lotSize } = req.body;
+      const { traderId, symbol, side, pnlType, pnlAmount } = req.body;
+      if (!traderId || !symbol || !side || !pnlType || !pnlAmount || new Decimal(pnlAmount).lte(0)) {
+        return res.status(400).json({ message: "traderId, symbol, side, pnlType and pnlAmount are required" });
+      }
+      if (!["profit", "loss"].includes(pnlType)) {
+        return res.status(400).json({ message: "pnlType must be 'profit' or 'loss'" });
+      }
 
       const instrument = await storage.getInstrumentBySymbol(symbol);
       if (!instrument) {
-        return res.status(404).json({ message: "Instrument not found" });
+        return res.status(404).json({ message: `Instrument '${symbol}' not found. Add it in the Instruments tab first.` });
       }
 
-      const currentPrice = await fetchPrice(symbol);
       const subs = await storage.getActiveSubscriptionsForTrader(traderId);
-
       if (subs.length === 0) {
-        return res.json({ message: "No active subscribers", count: 0 });
+        return res.json({ message: "No active subscribers for this trader", count: 0 });
       }
 
-      const totalAllocated = subs.reduce(
-        (sum, s) => sum.plus(new Decimal(s.allocatedAmount)),
-        new Decimal(0)
-      );
-
+      const totalAllocated = subs.reduce((sum, s) => sum.plus(new Decimal(s.allocatedAmount)), new Decimal(0));
+      const totalPnl = new Decimal(pnlAmount);
+      const now = new Date();
       let count = 0;
-      for (const sub of subs) {
-        const proportion = new Decimal(sub.allocatedAmount).div(totalAllocated);
-        const proportionalLot = proportion.mul(lotSize).toDecimalPlaces(2);
-        if (proportionalLot.lte(0)) continue;
 
-        await storage.createPosition({
+      for (const sub of subs) {
+        // Proportional PnL based on user's allocation share
+        const proportion = new Decimal(sub.allocatedAmount).div(totalAllocated);
+        const userPnl = totalPnl.mul(proportion).toDecimalPlaces(8);
+        const signedPnl = pnlType === "profit" ? userPnl : userPnl.neg();
+
+        // Create a closed position record
+        const position = await storage.createPosition({
           userId: sub.userId,
           instrumentId: instrument.id,
           symbol,
           side,
-          lotSize: proportionalLot.toString(),
-          entryPrice: currentPrice.toString(),
-          currentPrice: currentPrice.toString(),
-          status: "open",
+          lotSize: "1",
+          entryPrice: "1.00000",
+          currentPrice: "1.00000",
+          pnl: signedPnl.toString(),
+          status: "closed",
           accountType: "copy",
+          closedAt: now,
         });
+
+        // Create the trade record referencing that position
+        await storage.createTrade({
+          userId: sub.userId,
+          positionId: position.id,
+          symbol,
+          side,
+          lotSize: "1",
+          entryPrice: "1.00000",
+          exitPrice: "1.00000",
+          pnl: signedPnl.toString(),
+          accountType: "copy",
+          openedAt: now,
+          closedAt: now,
+        });
+
+        // Update subscription PnL
+        const newSubPnl = new Decimal(sub.currentPnl || "0").plus(signedPnl).toString();
+        await storage.updateCopySubscription(sub.id, { currentPnl: newSubPnl });
+
+        // Update user's copy balance — add PnL (positive = profit credited, negative = loss debited)
+        const copyBalance = await storage.getBalance(sub.userId, "copy");
+        if (copyBalance) {
+          const newBal = new Decimal(copyBalance.amount).plus(signedPnl).toDecimalPlaces(8).toString();
+          await storage.updateBalance(sub.userId, "copy", newBal);
+        }
+
+        // Notify the user
+        await storage.createNotification({
+          userId: sub.userId,
+          title: "Copy Trading",
+          message: `${side.toUpperCase()} ${symbol} — ${pnlType === "profit" ? "Profit" : "Loss"}: ${pnlType === "profit" ? "+" : "-"}$${userPnl.toFixed(2)} applied to your copy account`,
+          type: pnlType === "profit" ? "success" : "warning",
+        });
+
         count++;
       }
 
-      res.json({ message: `Created ${count} copy trades`, count });
+      res.json({ message: `PnL applied to ${count} subscriber(s)`, count });
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
     }
@@ -1184,46 +1251,88 @@ export async function registerRoutes(
 
   app.post("/api/admin/ai-bots/trade", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
     try {
-      const { botId, symbol, side, lotSize } = req.body;
+      const { botId, symbol, side, pnlType, pnlAmount } = req.body;
+      if (!botId || !symbol || !side || !pnlType || !pnlAmount || new Decimal(pnlAmount).lte(0)) {
+        return res.status(400).json({ message: "botId, symbol, side, pnlType and pnlAmount are required" });
+      }
+      if (!["profit", "loss"].includes(pnlType)) {
+        return res.status(400).json({ message: "pnlType must be 'profit' or 'loss'" });
+      }
 
       const instrument = await storage.getInstrumentBySymbol(symbol);
       if (!instrument) {
-        return res.status(404).json({ message: "Instrument not found" });
+        return res.status(404).json({ message: `Instrument '${symbol}' not found. Add it in the Instruments tab first.` });
       }
 
-      const currentPrice = await fetchPrice(symbol);
       const subs = await storage.getActiveSubscriptionsForBot(botId);
-
       if (subs.length === 0) {
-        return res.json({ message: "No active subscribers", count: 0 });
+        return res.json({ message: "No active subscribers for this bot", count: 0 });
       }
 
-      const totalAllocated = subs.reduce(
-        (sum, s) => sum.plus(new Decimal(s.allocatedAmount)),
-        new Decimal(0)
-      );
-
+      const totalAllocated = subs.reduce((sum, s) => sum.plus(new Decimal(s.allocatedAmount)), new Decimal(0));
+      const totalPnl = new Decimal(pnlAmount);
+      const now = new Date();
       let count = 0;
-      for (const sub of subs) {
-        const proportion = new Decimal(sub.allocatedAmount).div(totalAllocated);
-        const proportionalLot = proportion.mul(lotSize).toDecimalPlaces(2);
-        if (proportionalLot.lte(0)) continue;
 
-        await storage.createPosition({
+      for (const sub of subs) {
+        // Proportional PnL based on user's allocation share
+        const proportion = new Decimal(sub.allocatedAmount).div(totalAllocated);
+        const userPnl = totalPnl.mul(proportion).toDecimalPlaces(8);
+        const signedPnl = pnlType === "profit" ? userPnl : userPnl.neg();
+
+        // Create a closed position record
+        const position = await storage.createPosition({
           userId: sub.userId,
           instrumentId: instrument.id,
           symbol,
           side,
-          lotSize: proportionalLot.toString(),
-          entryPrice: currentPrice.toString(),
-          currentPrice: currentPrice.toString(),
-          status: "open",
+          lotSize: "1",
+          entryPrice: "1.00000",
+          currentPrice: "1.00000",
+          pnl: signedPnl.toString(),
+          status: "closed",
           accountType: "bot",
+          closedAt: now,
         });
+
+        // Create the trade record referencing that position
+        await storage.createTrade({
+          userId: sub.userId,
+          positionId: position.id,
+          symbol,
+          side,
+          lotSize: "1",
+          entryPrice: "1.00000",
+          exitPrice: "1.00000",
+          pnl: signedPnl.toString(),
+          accountType: "bot",
+          openedAt: now,
+          closedAt: now,
+        });
+
+        // Update subscription PnL
+        const newSubPnl = new Decimal(sub.currentPnl || "0").plus(signedPnl).toString();
+        await storage.updateBotSubscription(sub.id, { currentPnl: newSubPnl });
+
+        // Update user's bot balance — add PnL
+        const botBalance = await storage.getBalance(sub.userId, "bot");
+        if (botBalance) {
+          const newBal = new Decimal(botBalance.amount).plus(signedPnl).toDecimalPlaces(8).toString();
+          await storage.updateBalance(sub.userId, "bot", newBal);
+        }
+
+        // Notify the user
+        await storage.createNotification({
+          userId: sub.userId,
+          title: "AI Bot",
+          message: `${side.toUpperCase()} ${symbol} — ${pnlType === "profit" ? "Profit" : "Loss"}: ${pnlType === "profit" ? "+" : "-"}$${userPnl.toFixed(2)} applied to your bot account`,
+          type: pnlType === "profit" ? "success" : "warning",
+        });
+
         count++;
       }
 
-      res.json({ message: `Created ${count} bot trades`, count });
+      res.json({ message: `PnL applied to ${count} subscriber(s)`, count });
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
     }
