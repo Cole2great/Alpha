@@ -11,6 +11,7 @@ export const users = pgTable("users", {
   lastName: text("last_name").notNull(),
   phone: text("phone"),
   country: text("country"),
+  address: text("address"),
   kycStatus: text("kyc_status").notNull().default("not_submitted"),
   kycDocumentUrl: text("kyc_document_url"),
   role: text("role").notNull().default("user"),

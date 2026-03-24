@@ -144,12 +144,14 @@ export async function registerRoutes(
         password: z.string().min(6),
         firstName: z.string().min(1),
         lastName: z.string().min(1),
+        country: z.string().optional(),
+        address: z.string().optional(),
       });
       const parsed = schema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid input", errors: parsed.error.errors });
       }
-      const { email, password, firstName, lastName } = parsed.data;
+      const { email, password, firstName, lastName, country, address } = parsed.data;
 
       const existing = await storage.getUserByEmail(email);
       if (existing) {
@@ -162,6 +164,8 @@ export async function registerRoutes(
         password: hashedPassword,
         firstName,
         lastName,
+        country: country || null,
+        address: address || null,
       });
 
       await storage.initializeBalances(user.id);

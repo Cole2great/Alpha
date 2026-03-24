@@ -17,7 +17,7 @@ interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (data: { email: string; password: string; firstName: string; lastName: string }) => Promise<void>;
+  signup: (data: { email: string; password: string; firstName: string; lastName: string; country?: string; address?: string }) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   };
 
-  const signup = async (signupData: { email: string; password: string; firstName: string; lastName: string }) => {
+  const signup = async (signupData: { email: string; password: string; firstName: string; lastName: string; country?: string; address?: string }) => {
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
