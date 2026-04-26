@@ -92,10 +92,10 @@ export default function KYCPage() {
     }
   };
 
-  const getStepStatus = (step: "email" | "identity" | "address") => {
+  const getStepStatus = (step: "email" | "identity") => {
     if (kycStatus === "approved") return "completed";
     if (kycStatus === "pending") {
-      if (step === "email" || step === "identity") return "completed";
+      if (step === "email") return "completed";
       return "pending";
     }
     if (step === "email") return "completed";
@@ -135,35 +135,17 @@ export default function KYCPage() {
 
                 <div className="flex gap-4">
                   <div className={`z-10 h-8 w-8 rounded-full flex items-center justify-center text-white ring-4 ring-background ${
-                    getStepStatus("identity") === "completed" ? "bg-success" : 
-                    getStepStatus("identity") === "pending" ? "bg-warning" : "bg-muted"
+                    getStepStatus("identity") === "completed" ? "bg-success" :
+                    getStepStatus("identity") === "pending" ? "bg-warning" : "bg-primary"
                   }`}>
-                    {getStepStatus("identity") === "completed" ? <CheckCircle2 className="w-5 h-5" /> : 
+                    {getStepStatus("identity") === "completed" ? <CheckCircle2 className="w-5 h-5" /> :
                      getStepStatus("identity") === "pending" ? <Clock className="w-5 h-5" /> :
                      <Upload className="w-5 h-5" />}
                   </div>
-                  <div className="space-y-1">
-                    <h3 className="font-bold">Identity Document</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {getStepStatus("identity") === "completed" ? "Passport uploaded and verified" : 
-                       getStepStatus("identity") === "pending" ? "Under review" : "Upload required"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-4">
-                  <div className={`z-10 h-8 w-8 rounded-full flex items-center justify-center text-white ring-4 ring-background ${
-                    getStepStatus("address") === "completed" ? "bg-success" : 
-                    getStepStatus("address") === "pending" ? "bg-warning" : "bg-primary"
-                  }`}>
-                    {getStepStatus("address") === "completed" ? <CheckCircle2 className="w-5 h-5" /> : 
-                     getStepStatus("address") === "pending" ? <Clock className="w-5 h-5" /> :
-                     <Upload className="w-5 h-5" />}
-                  </div>
                   <div className="space-y-3 flex-1">
-                    <h3 className="font-bold">Address Verification</h3>
+                    <h3 className="font-bold">Upload Valid ID</h3>
                     {kycStatus === "approved" ? (
-                      <p className="text-xs text-muted-foreground">Address verified</p>
+                      <p className="text-xs text-muted-foreground">Identity document verified</p>
                     ) : kycStatus === "pending" ? (
                       <div className="bg-warning/10 p-4 rounded-xl border border-warning/20 flex items-center gap-3">
                         <Clock className="w-5 h-5 text-warning" />
@@ -171,7 +153,7 @@ export default function KYCPage() {
                       </div>
                     ) : (
                       <>
-                        <p className="text-xs text-muted-foreground">Upload a utility bill or bank statement from the last 3 months</p>
+                        <p className="text-xs text-muted-foreground">Upload a clear photo of your passport, driver's license, or national ID</p>
                         <label className="cursor-pointer block">
                           <input
                             type="file"
