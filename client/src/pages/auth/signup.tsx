@@ -25,6 +25,7 @@ export default function SignupPage() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
   const [country, setCountry] = useState("");
   const [address, setAddress] = useState("");
   const { toast } = useToast();
@@ -36,7 +37,7 @@ export default function SignupPage() {
     setIsLoading(true);
 
     try {
-      await signup({ email, password, firstName, lastName, country, address });
+      await signup({ email, password, firstName, lastName, phone, country, address });
       toast({
         title: "Account Created",
         description: "Welcome to AlphaTradeFX! Redirecting...",
@@ -79,6 +80,10 @@ export default function SignupPage() {
             <div className="space-y-2">
               <label className="text-sm font-medium">Email</label>
               <Input type="email" placeholder="name@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="input-email" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Phone Number</label>
+              <Input type="tel" placeholder="+1 555 123 4567" required value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="input-phone" />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Country</label>

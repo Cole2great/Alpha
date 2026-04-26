@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import {
   Bot,
@@ -28,60 +30,34 @@ const BOT_ICONS: Record<string, React.ReactNode> = {
   "GridMaster AI":  <Grid2X2 className="w-5 h-5 text-purple-500" />,
 };
 
-const bots = [
-  {
-    name: "AlphaBot Pro",
-    strategy: "Multi-Pair Trend Following",
-    desc: "Scans dozens of Forex pairs simultaneously and enters on confirmed trend breakouts with adaptive take-profit and stop-loss.",
-    monthlyReturn: "+34.2%",
-    drawdown: "8.1%",
-    winRate: "71%",
-    badge: "Most Popular",
-    badgeColor: "bg-primary/10 text-primary",
-  },
-  {
-    name: "Neural Scalper",
-    strategy: "High-Frequency Scalping",
-    desc: "Operates on M1–M5 charts, extracting small consistent profits from micro price movements across major pairs.",
-    monthlyReturn: "+21.8%",
-    drawdown: "4.3%",
-    winRate: "79%",
-    badge: "Low Risk",
-    badgeColor: "bg-green-500/10 text-green-500",
-  },
-  {
-    name: "Delta Hedger",
-    strategy: "Market-Neutral Hedging",
-    desc: "Simultaneously holds opposing positions on correlated pairs, profiting from divergence while limiting directional exposure.",
-    monthlyReturn: "+18.5%",
-    drawdown: "3.6%",
-    winRate: "83%",
-    badge: "Stable",
-    badgeColor: "bg-blue-500/10 text-blue-500",
-  },
-  {
-    name: "Quantum Trend",
-    strategy: "Momentum + Volume Confirmation",
-    desc: "Combines momentum oscillators with volume analysis to enter high-conviction breakout trades on H1–H4 timeframes.",
-    monthlyReturn: "+41.7%",
-    drawdown: "12.4%",
-    winRate: "66%",
-    badge: "High Return",
-    badgeColor: "bg-amber-500/10 text-amber-500",
-  },
-  {
-    name: "GridMaster AI",
-    strategy: "Adaptive Grid Trading",
-    desc: "Places layered buy and sell orders across a price range, systematically capturing profit as the market oscillates.",
-    monthlyReturn: "+27.3%",
-    drawdown: "6.9%",
-    winRate: "75%",
-    badge: "Steady Income",
-    badgeColor: "bg-purple-500/10 text-purple-500",
-  },
-];
+const RISK_BADGE: Record<string, { label: string; color: string; drawdown: string }> = {
+  low:    { label: "Low Risk",    color: "bg-green-500/10 text-green-500",  drawdown: "4.5%" },
+  medium: { label: "Stable",      color: "bg-blue-500/10 text-blue-500",    drawdown: "8.2%" },
+  high:   { label: "High Return", color: "bg-amber-500/10 text-amber-500",  drawdown: "12.4%" },
+};
+
+function mapBot(b: any) {
+  const risk = (b.riskLevel || "medium").toLowerCase();
+  const meta = RISK_BADGE[risk] || RISK_BADGE.medium;
+  return {
+    name: b.name,
+    strategy: b.strategy || "Algorithmic Trading",
+    desc: b.description || "",
+    monthlyReturn: `+${parseFloat(b.totalReturn || "0").toFixed(1)}%`,
+    drawdown: meta.drawdown,
+    winRate: `${parseFloat(b.accuracy || "0").toFixed(0)}%`,
+    badge: meta.label,
+    badgeColor: meta.color,
+    riskLevel: risk,
+  };
+}
 
 export default function PublicAiBotsPage() {
+  const { data: rawBots = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/ai-bots"] });
+  const bots = (rawBots || []).map(mapBot);
+  const avgReturn = bots.length > 0
+    ? (bots.reduce((acc, b) => acc + parseFloat(b.monthlyReturn), 0) / bots.length).toFixed(1)
+    : "28.7";
   return (
     <div className="flex flex-col">
 
@@ -135,8 +111,8 @@ export default function PublicAiBotsPage() {
               {/* Quick stats */}
               <div className="flex flex-wrap gap-6 pt-2">
                 {[
-                  { label: "Active Bots", value: "5+" },
-                  { label: "Avg Monthly Return", value: "+28.7%" },
+                  { label: "Active Bots", value: `${bots.length || 5}+` },
+                  { label: "Avg Monthly Return", value: `+${avgReturn}%` },
                   { label: "Min Activation", value: "$10" },
                 ].map((s) => (
                   <div key={s.label}>
@@ -201,47 +177,58 @@ export default function PublicAiBotsPage() {
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {bots.map((bot) => (
-              <div key={bot.name} className="p-6 rounded-2xl bg-card border border-border/50 hover:border-primary/40 hover:shadow-lg transition-all group flex flex-col">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center shrink-0">
-                      {BOT_ICONS[bot.name]}
-                    </div>
-                    <div>
-                      <div className="font-bold text-base">{bot.name}</div>
-                      <div className="text-xs text-muted-foreground">{bot.strategy}</div>
-                    </div>
-                  </div>
-                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${bot.badgeColor}`}>
-                    {bot.badge}
-                  </span>
+            {isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="p-6 rounded-2xl bg-card border border-border/50 flex flex-col">
+                  <Skeleton className="h-10 w-full mb-4" />
+                  <Skeleton className="h-16 w-full mb-5" />
+                  <Skeleton className="h-12 w-full mb-5" />
+                  <Skeleton className="h-9 w-full" />
                 </div>
+              ))
+            ) : (
+              bots.map((bot) => (
+                <div key={bot.name} className="p-6 rounded-2xl bg-card border border-border/50 hover:border-primary/40 hover:shadow-lg transition-all group flex flex-col" data-testid={`card-public-bot-${bot.name}`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                        {BOT_ICONS[bot.name] ?? <Bot className="w-5 h-5 text-primary" />}
+                      </div>
+                      <div>
+                        <div className="font-bold text-base">{bot.name}</div>
+                        <div className="text-xs text-muted-foreground">{bot.strategy}</div>
+                      </div>
+                    </div>
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${bot.badgeColor}`}>
+                      {bot.badge}
+                    </span>
+                  </div>
 
-                <p className="text-muted-foreground text-sm leading-relaxed mb-5 flex-1">{bot.desc}</p>
+                  <p className="text-muted-foreground text-sm leading-relaxed mb-5 flex-1">{bot.desc}</p>
 
-                <div className="grid grid-cols-3 gap-2 mb-5">
-                  <div className="text-center p-2.5 rounded-xl bg-muted/50">
-                    <div className="text-xs text-muted-foreground mb-0.5">Monthly</div>
-                    <div className="font-bold text-green-500 text-sm">{bot.monthlyReturn}</div>
+                  <div className="grid grid-cols-3 gap-2 mb-5">
+                    <div className="text-center p-2.5 rounded-xl bg-muted/50">
+                      <div className="text-xs text-muted-foreground mb-0.5">Monthly</div>
+                      <div className="font-bold text-green-500 text-sm">{bot.monthlyReturn}</div>
+                    </div>
+                    <div className="text-center p-2.5 rounded-xl bg-muted/50">
+                      <div className="text-xs text-muted-foreground mb-0.5">Win Rate</div>
+                      <div className="font-bold text-sm">{bot.winRate}</div>
+                    </div>
+                    <div className="text-center p-2.5 rounded-xl bg-muted/50">
+                      <div className="text-xs text-muted-foreground mb-0.5">Max DD</div>
+                      <div className="font-bold text-sm text-amber-500">{bot.drawdown}</div>
+                    </div>
                   </div>
-                  <div className="text-center p-2.5 rounded-xl bg-muted/50">
-                    <div className="text-xs text-muted-foreground mb-0.5">Win Rate</div>
-                    <div className="font-bold text-sm">{bot.winRate}</div>
-                  </div>
-                  <div className="text-center p-2.5 rounded-xl bg-muted/50">
-                    <div className="text-xs text-muted-foreground mb-0.5">Max DD</div>
-                    <div className="font-bold text-sm text-amber-500">{bot.drawdown}</div>
-                  </div>
+
+                  <Link href="/signup">
+                    <Button className="w-full h-9 font-semibold text-sm group-hover:opacity-100 opacity-90 transition-opacity">
+                      <Zap className="w-3.5 h-3.5 mr-1.5" /> Activate Bot
+                    </Button>
+                  </Link>
                 </div>
-
-                <Link href="/signup">
-                  <Button className="w-full h-9 font-semibold text-sm group-hover:opacity-100 opacity-90 transition-opacity">
-                    <Zap className="w-3.5 h-3.5 mr-1.5" /> Activate Bot
-                  </Button>
-                </Link>
-              </div>
-            ))}
+              ))
+            )}
 
             {/* Coming soon card */}
             <div className="p-6 rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors flex flex-col items-center justify-center text-center gap-4 min-h-[260px]">
@@ -305,27 +292,35 @@ export default function PublicAiBotsPage() {
                 </tr>
               </thead>
               <tbody>
-                {bots.map((bot, i) => (
-                  <tr key={bot.name} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                    <td className="px-5 py-4 font-semibold">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                          {BOT_ICONS[bot.name]}
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i} className="border-t border-border/50">
+                      <td colSpan={6} className="px-5 py-4"><Skeleton className="h-6 w-full" /></td>
+                    </tr>
+                  ))
+                ) : (
+                  bots.map((bot, i) => (
+                    <tr key={bot.name} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
+                      <td className="px-5 py-4 font-semibold">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                            {BOT_ICONS[bot.name] ?? <Bot className="w-4 h-4 text-primary" />}
+                          </div>
+                          {bot.name}
                         </div>
-                        {bot.name}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-muted-foreground">{bot.strategy}</td>
-                    <td className="px-5 py-4 font-bold text-green-500">{bot.monthlyReturn}</td>
-                    <td className="px-5 py-4 font-medium">{bot.winRate}</td>
-                    <td className="px-5 py-4 text-amber-500 font-medium">{bot.drawdown}</td>
-                    <td className="px-5 py-4">
-                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${bot.badgeColor}`}>
-                        {bot.badge}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-5 py-4 text-muted-foreground">{bot.strategy}</td>
+                      <td className="px-5 py-4 font-bold text-green-500">{bot.monthlyReturn}</td>
+                      <td className="px-5 py-4 font-medium">{bot.winRate}</td>
+                      <td className="px-5 py-4 text-amber-500 font-medium">{bot.drawdown}</td>
+                      <td className="px-5 py-4">
+                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${bot.badgeColor}`}>
+                          {bot.badge}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

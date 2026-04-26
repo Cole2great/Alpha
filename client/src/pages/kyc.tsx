@@ -4,9 +4,31 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Upload, Shield, AlertCircle, FileText, Loader2, Clock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CheckCircle2, Upload, Shield, AlertCircle, FileText, Loader2, Clock, Briefcase, DollarSign } from "lucide-react";
+
+const EMPLOYMENT_OPTIONS = [
+  "Employed Full-Time",
+  "Employed Part-Time",
+  "Self-Employed",
+  "Business Owner",
+  "Student",
+  "Retired",
+  "Unemployed",
+  "Other",
+];
+
+const INCOME_OPTIONS = [
+  "Under $25,000",
+  "$25,000 - $50,000",
+  "$50,000 - $100,000",
+  "$100,000 - $250,000",
+  "$250,000 - $500,000",
+  "Over $500,000",
+];
 
 export default function KYCPage() {
   const { user, refreshUser } = useAuth();
@@ -14,6 +36,8 @@ export default function KYCPage() {
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [employmentStatus, setEmploymentStatus] = useState<string>("");
+  const [monthlyIncome, setMonthlyIncome] = useState<string>("");
 
   const kycStatus = user?.kycStatus || "not_submitted";
 
@@ -43,7 +67,11 @@ export default function KYCPage() {
   };
 
   const submitKycMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/user/kyc", { documentUrl: uploadedFile || "pending-review" }),
+    mutationFn: () => apiRequest("POST", "/api/user/kyc", {
+      documentUrl: uploadedFile || "pending-review",
+      employmentStatus,
+      monthlyIncome,
+    }),
     onSuccess: async () => {
       toast({ title: "Documents Submitted", description: "Your KYC documents are being reviewed." });
       await refreshUser();
@@ -184,14 +212,57 @@ export default function KYCPage() {
               </div>
             </div>
             {kycStatus === "not_submitted" && (
-              <Button 
-                className="w-full mt-4 h-12"
-                onClick={() => submitKycMutation.mutate()}
-                disabled={submitKycMutation.isPending || !uploadedFile}
-                data-testid="button-submit-kyc"
-              >
-                {submitKycMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Submitting...</> : "Submit Documents"}
-              </Button>
+              <>
+                <div className="space-y-5 pt-6 border-t border-border/40">
+                  <div className="space-y-1">
+                    <h3 className="font-bold text-base">Financial Information</h3>
+                    <p className="text-xs text-muted-foreground">Required by financial regulators for risk assessment.</p>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium flex items-center gap-1.5">
+                        <Briefcase className="w-3.5 h-3.5 text-primary" /> Employment Status
+                      </label>
+                      <Select value={employmentStatus} onValueChange={setEmploymentStatus}>
+                        <SelectTrigger data-testid="select-employment-status">
+                          <SelectValue placeholder="Select your status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {EMPLOYMENT_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium flex items-center gap-1.5">
+                        <DollarSign className="w-3.5 h-3.5 text-primary" /> Annual Income (USD)
+                      </label>
+                      <Select value={monthlyIncome} onValueChange={setMonthlyIncome}>
+                        <SelectTrigger data-testid="select-income">
+                          <SelectValue placeholder="Select income range" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INCOME_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                <Button
+                  className="w-full mt-4 h-12"
+                  onClick={() => submitKycMutation.mutate()}
+                  disabled={submitKycMutation.isPending || !uploadedFile || !employmentStatus || !monthlyIncome}
+                  data-testid="button-submit-kyc"
+                >
+                  {submitKycMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Submitting...</> : "Submit Documents"}
+                </Button>
+              </>
             )}
           </CardContent>
         </Card>

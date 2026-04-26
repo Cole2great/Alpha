@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap, ShieldCheck, PieChart } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap, ShieldCheck, PieChart, RefreshCw } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
@@ -77,13 +77,23 @@ export default function Dashboard() {
     date: t.closedAt ? new Date(t.closedAt).toLocaleDateString() : (t.openedAt ? new Date(t.openedAt).toLocaleDateString() : ''),
   }));
 
-  const mappedTransactions = transactions.map((tx: any) => ({
-    id: tx.id,
-    type: tx.type ? tx.type.charAt(0).toUpperCase() + tx.type.slice(1) : '',
-    amount: parseFloat(tx.amount) || 0,
-    status: tx.status ? tx.status.charAt(0).toUpperCase() + tx.status.slice(1) : '',
-    date: tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : '',
-  }));
+  const TX_TYPE_LABEL: Record<string, string> = {
+    deposit: "Deposit",
+    withdrawal: "Withdrawal",
+    transfer_in: "Transfer In",
+    transfer_out: "Transfer Out",
+  };
+  const mappedTransactions = transactions
+    .filter((tx: any) => ["deposit","withdrawal","transfer_in","transfer_out"].includes(tx.type))
+    .map((tx: any) => ({
+      id: tx.id,
+      rawType: tx.type,
+      typeLabel: TX_TYPE_LABEL[tx.type] || tx.type,
+      amount: Math.abs(parseFloat(tx.amount) || 0),
+      isCredit: tx.type === "deposit" || tx.type === "transfer_in",
+      status: tx.status ? tx.status.charAt(0).toUpperCase() + tx.status.slice(1) : '',
+      date: tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : '',
+    }));
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
@@ -260,33 +270,35 @@ export default function Dashboard() {
                   </div>
                 ))
               ) : mappedTransactions.length > 0 ? (
-                mappedTransactions.map((tx, i) => (
-                  <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== mappedTransactions.length - 1 ? 'border-b border-border/40' : ''}`}>
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center border border-border/50 ${
-                        tx.type === 'Deposit' ? 'bg-success/5 text-success' : 
-                        tx.type === 'Withdrawal' ? 'bg-destructive/5 text-destructive' : 
-                        'bg-primary/5 text-primary'
-                      }`}>
-                        {tx.type === 'Deposit' ? <Plus className="w-5 h-5" /> : 
-                         tx.type === 'Withdrawal' ? <ArrowUpRight className="w-5 h-5 rotate-90" /> :
-                         <TrendingUp className="w-5 h-5" />}
+                mappedTransactions.slice(0, 4).map((tx, i, arr) => {
+                  const Icon = tx.rawType === "deposit" ? Plus
+                    : tx.rawType === "withdrawal" ? ArrowUpRight
+                    : tx.rawType === "transfer_in" ? ArrowDownRight
+                    : ArrowUpRight;
+                  return (
+                    <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== arr.slice(0, 4).length - 1 ? 'border-b border-border/40' : ''}`} data-testid={`row-dashboard-tx-${tx.id}`}>
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center border border-border/50 ${
+                          tx.isCredit ? 'bg-success/5 text-success' : 'bg-destructive/5 text-destructive'
+                        }`}>
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm tracking-tight">{tx.typeLabel}</div>
+                          <div className="text-[10px] text-muted-foreground uppercase font-semibold">{tx.date}</div>
+                        </div>
                       </div>
-                      <div>
-                        <div className="font-bold text-sm tracking-tight">{tx.type}</div>
-                        <div className="text-[10px] text-muted-foreground uppercase font-semibold">{tx.date}</div>
+                      <div className="text-right">
+                        <div className={`font-bold text-sm ${tx.isCredit ? 'text-success' : 'text-destructive'}`}>
+                          {tx.isCredit ? '+' : '−'}{tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                        </div>
+                        <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+                          {tx.status}
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className={`font-bold text-sm ${tx.amount > 0 ? 'text-success' : 'text-foreground'}`}>
-                        {tx.amount > 0 ? '+' : ''}{tx.amount.toLocaleString()} USD
-                      </div>
-                      <div className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
-                        {tx.status}
-                      </div>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <div className="p-8 text-center text-muted-foreground text-sm">No transactions found.</div>
               )}

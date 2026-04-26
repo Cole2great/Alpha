@@ -144,6 +144,7 @@ export async function registerRoutes(
         password: z.string().min(6),
         firstName: z.string().min(1),
         lastName: z.string().min(1),
+        phone: z.string().optional(),
         country: z.string().optional(),
         address: z.string().optional(),
       });
@@ -151,7 +152,7 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid input", errors: parsed.error.errors });
       }
-      const { email, password, firstName, lastName, country, address } = parsed.data;
+      const { email, password, firstName, lastName, phone, country, address } = parsed.data;
 
       const existing = await storage.getUserByEmail(email);
       if (existing) {
@@ -164,6 +165,7 @@ export async function registerRoutes(
         password: hashedPassword,
         firstName,
         lastName,
+        phone: phone || null,
         country: country || null,
         address: address || null,
       });
@@ -368,13 +370,15 @@ export async function registerRoutes(
 
   app.post("/api/user/kyc", authMiddleware, async (req: Request, res: Response) => {
     try {
-      const { documentUrl } = req.body;
+      const { documentUrl, employmentStatus, monthlyIncome } = req.body;
       if (!documentUrl) {
         return res.status(400).json({ message: "Document URL required" });
       }
       const updated = await storage.updateUser(req.user.id, {
         kycStatus: "pending",
         kycDocumentUrl: documentUrl,
+        ...(employmentStatus ? { employmentStatus } : {}),
+        ...(monthlyIncome ? { monthlyIncome } : {}),
       });
       if (!updated) {
         return res.status(404).json({ message: "User not found" });
@@ -895,7 +899,7 @@ export async function registerRoutes(
 
   // ─── AI BOT ROUTES ─────────────────────────────────────────────
 
-  app.get("/api/ai-bots", authMiddleware, async (_req: Request, res: Response) => {
+  app.get("/api/ai-bots", async (_req: Request, res: Response) => {
     try {
       const bots = await storage.getAiBots();
       res.json(bots);
