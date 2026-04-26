@@ -27,6 +27,8 @@ import {
   Bot,
   CheckCircle2,
   Plus,
+  ArrowDownRight,
+  Minus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -680,44 +682,54 @@ export default function WalletPage() {
                     <Skeleton className="h-4 w-20" />
                   </div>
                 ))
-              ) : transactions.length === 0 ? (
+              ) : transactions.filter((tx: any) => ["deposit","withdrawal","transfer_in","transfer_out"].includes(tx.type)).length === 0 ? (
                 <div className="p-6 text-center text-muted-foreground text-sm">No recent activity</div>
               ) : (
-                transactions.slice(0, 5).map((tx: any, i: number) => {
-                  const amount = parseFloat(tx.amount || "0");
-                  const typeDisplay = tx.type?.charAt(0).toUpperCase() + tx.type?.slice(1);
-                  const statusDisplay = tx.status?.charAt(0).toUpperCase() + tx.status?.slice(1);
-                  const date = tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : "N/A";
-                  return (
-                    <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== Math.min(transactions.length, 5) - 1 ? 'border-b border-border/40' : ''}`} data-testid={`row-activity-${tx.id}`}>
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg border border-border/50 ${
-                          tx.type === 'deposit' ? 'bg-success/5 text-success' : 
-                          tx.type === 'withdrawal' ? 'bg-destructive/5 text-destructive' : 
-                          'bg-primary/5 text-primary'
-                        }`}>
-                          {tx.type === 'deposit' ? <Plus className="w-4 h-4" /> : 
-                           tx.type === 'withdrawal' ? <ArrowUpRight className="w-4 h-4" /> :
-                           <RefreshCw className="w-4 h-4" />}
+                transactions
+                  .filter((tx: any) => ["deposit","withdrawal","transfer_in","transfer_out"].includes(tx.type))
+                  .slice(0, 5)
+                  .map((tx: any, i: number, arr: any[]) => {
+                    const amount = Math.abs(parseFloat(tx.amount || "0"));
+                    const isDebit = tx.type === "withdrawal" || tx.type === "transfer_out";
+                    const isCredit = tx.type === "deposit" || tx.type === "transfer_in";
+                    const typeLabel: Record<string, string> = {
+                      deposit: "Deposit",
+                      withdrawal: "Withdrawal",
+                      transfer_in: "Transfer In",
+                      transfer_out: "Transfer Out",
+                    };
+                    const statusDisplay = tx.status?.charAt(0).toUpperCase() + tx.status?.slice(1);
+                    const date = tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : "N/A";
+                    const Icon = tx.type === "deposit" ? Plus
+                      : tx.type === "withdrawal" ? ArrowUpRight
+                      : tx.type === "transfer_in" ? ArrowDownRight
+                      : ArrowUpRight;
+                    return (
+                      <div key={tx.id} className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors ${i !== arr.length - 1 ? 'border-b border-border/40' : ''}`} data-testid={`row-activity-${tx.id}`}>
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg border border-border/50 ${
+                            isCredit ? 'bg-success/5 text-success' : 'bg-destructive/5 text-destructive'
+                          }`}>
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-bold text-sm tracking-tight">{typeLabel[tx.type]}</div>
+                            <div className="text-[10px] text-muted-foreground uppercase font-semibold">{date}</div>
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-bold text-sm tracking-tight">{typeDisplay}</div>
-                          <div className="text-[10px] text-muted-foreground uppercase font-semibold">{date}</div>
+                        <div className="text-right">
+                          <div className={`font-bold text-sm ${isCredit ? 'text-success' : 'text-destructive'}`}>
+                            {isCredit ? '+' : '−'}{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
+                          </div>
+                          <div className={`text-[10px] uppercase tracking-widest font-bold ${
+                            statusDisplay === 'Completed' ? 'text-success' : 'text-muted-foreground'
+                          }`}>
+                            {statusDisplay}
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className={`font-bold text-sm ${amount > 0 ? 'text-success' : 'text-foreground'}`}>
-                          {amount > 0 ? '+' : ''}{amount.toLocaleString()} USD
-                        </div>
-                        <div className={`text-[10px] uppercase tracking-widest font-bold ${
-                          statusDisplay === 'Completed' ? 'text-success' : 'text-muted-foreground'
-                        }`}>
-                          {statusDisplay}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
+                    );
+                  })
               )}
             </CardContent>
           </Card>

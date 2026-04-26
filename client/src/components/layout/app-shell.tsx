@@ -1,5 +1,6 @@
 import { BottomNav } from "./bottom-nav";
 import { Header } from "./header";
+import { KycPopup } from "@/components/kyc-popup";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
@@ -32,6 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <BottomNav />
+      <KycPopup />
     </div>
   );
 }
