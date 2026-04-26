@@ -908,9 +908,22 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/ai-bots/subscriptions", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const subs = await storage.getBotSubscriptions(req.user.id);
+      res.json(subs);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
   app.get("/api/ai-bots/:id", authMiddleware, async (req: Request, res: Response) => {
     try {
-      const bot = await storage.getAiBot(parseInt(req.params.id));
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid bot id" });
+      }
+      const bot = await storage.getAiBot(id);
       if (!bot) {
         return res.status(404).json({ message: "Bot not found" });
       }
@@ -995,15 +1008,6 @@ export async function registerRoutes(
       });
 
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message || "Internal server error" });
-    }
-  });
-
-  app.get("/api/ai-bots/subscriptions", authMiddleware, async (req: Request, res: Response) => {
-    try {
-      const subs = await storage.getBotSubscriptions(req.user.id);
-      res.json(subs);
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
     }
