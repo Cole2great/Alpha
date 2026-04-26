@@ -22,6 +22,7 @@ import {
   Users, DollarSign, TrendingUp, Bot, Shield, Activity,
   CheckCircle2, XCircle, Clock, Send, MessageSquare, Plus,
   BarChart3, Settings, Eye, Ban, Loader2, ExternalLink,
+  Wallet as WalletIcon, Upload, QrCode, Trash2, Image as ImageIcon,
 } from "lucide-react";
 
 function StatCard({ title, value, icon: Icon, color }: { title: string; value: string | number; icon: any; color: string }) {
@@ -1063,6 +1064,369 @@ function SupportTab() {
   );
 }
 
+function WalletsTab() {
+  const { data: wallets = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/admin/deposit-wallets"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [showCreate, setShowCreate] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [form, setForm] = useState<any>({
+    symbol: "", name: "", network: "", address: "",
+    iconUrl: "", qrCodeImageUrl: "", sortOrder: 0, isActive: true,
+  });
+  const [isUploadingQr, setIsUploadingQr] = useState(false);
+  const [isUploadingIcon, setIsUploadingIcon] = useState(false);
+
+  const resetForm = () => setForm({
+    symbol: "", name: "", network: "", address: "",
+    iconUrl: "", qrCodeImageUrl: "", sortOrder: 0, isActive: true,
+  });
+
+  const openCreate = () => { setEditing(null); resetForm(); setShowCreate(true); };
+  const openEdit = (w: any) => {
+    setEditing(w);
+    setForm({
+      symbol: w.symbol || "",
+      name: w.name || "",
+      network: w.network || "",
+      address: w.address || "",
+      iconUrl: w.iconUrl || "",
+      qrCodeImageUrl: w.qrCodeImageUrl || "",
+      sortOrder: w.sortOrder ?? 0,
+      isActive: !!w.isActive,
+    });
+    setShowCreate(true);
+  };
+
+  const uploadFile = async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const token = localStorage.getItem("accessToken");
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    if (!res.ok) throw new Error("Upload failed");
+    const data = await res.json();
+    return data.url as string;
+  };
+
+  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingQr(true);
+    try {
+      const url = await uploadFile(file);
+      setForm((f: any) => ({ ...f, qrCodeImageUrl: url }));
+      toast({ title: "QR Code Uploaded" });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Upload Failed", description: err.message });
+    } finally {
+      setIsUploadingQr(false);
+    }
+  };
+
+  const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingIcon(true);
+    try {
+      const url = await uploadFile(file);
+      setForm((f: any) => ({ ...f, iconUrl: url }));
+      toast({ title: "Icon Uploaded" });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Upload Failed", description: err.message });
+    } finally {
+      setIsUploadingIcon(false);
+    }
+  };
+
+  const createWallet = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/deposit-wallets", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/deposit-wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/deposit-wallets"] });
+      toast({ title: "Wallet created" });
+      setShowCreate(false);
+      resetForm();
+    },
+    onError: (err: any) => toast({ variant: "destructive", title: "Failed", description: err.message }),
+  });
+
+  const updateWallet = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/admin/deposit-wallets/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/deposit-wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/deposit-wallets"] });
+      toast({ title: "Wallet updated" });
+      setShowCreate(false);
+      setEditing(null);
+      resetForm();
+    },
+    onError: (err: any) => toast({ variant: "destructive", title: "Failed", description: err.message }),
+  });
+
+  const deleteWallet = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("DELETE", `/api/admin/deposit-wallets/${id}`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/deposit-wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/deposit-wallets"] });
+      toast({ title: "Wallet deleted" });
+    },
+    onError: (err: any) => toast({ variant: "destructive", title: "Failed", description: err.message }),
+  });
+
+  const submit = () => {
+    const payload = {
+      symbol: form.symbol.trim().toUpperCase(),
+      name: form.name.trim(),
+      network: form.network.trim() || null,
+      address: form.address.trim(),
+      iconUrl: form.iconUrl.trim() || null,
+      qrCodeImageUrl: form.qrCodeImageUrl.trim() || null,
+      sortOrder: parseInt(form.sortOrder?.toString() || "0", 10) || 0,
+      isActive: !!form.isActive,
+    };
+    if (editing) {
+      updateWallet.mutate({ id: editing.id, data: payload });
+    } else {
+      createWallet.mutate(payload);
+    }
+  };
+
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-bold text-lg">Deposit Wallets</h3>
+          <p className="text-xs text-muted-foreground">Crypto addresses & QR codes shown to users on the deposit page.</p>
+        </div>
+        <Dialog open={showCreate} onOpenChange={(o) => { setShowCreate(o); if (!o) { setEditing(null); resetForm(); } }}>
+          <DialogTrigger asChild>
+            <Button onClick={openCreate} data-testid="btn-add-wallet"><Plus className="w-4 h-4 mr-2" /> Add Wallet</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editing ? "Edit Wallet" : "Create Wallet"}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Symbol</label>
+                  <Input placeholder="BTC" value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })} data-testid="input-wallet-symbol" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</label>
+                  <Input placeholder="Bitcoin" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-wallet-name" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Network (optional)</label>
+                <Input placeholder="TRC20, ERC20, BEP20, Mainnet..." value={form.network} onChange={(e) => setForm({ ...form, network: e.target.value })} data-testid="input-wallet-network" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Wallet Address</label>
+                <Input placeholder="bc1q..." value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="font-mono text-xs" data-testid="input-wallet-address" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Icon Image (optional)</label>
+                <div className="flex items-center gap-3">
+                  <label className="flex-1 cursor-pointer">
+                    <input type="file" accept="image/*" className="hidden" onChange={handleIconUpload} data-testid="input-wallet-icon-upload" />
+                    <div className="flex items-center justify-center gap-2 h-10 rounded-md border border-border/40 bg-background hover:bg-accent/10 transition-colors px-4 text-xs">
+                      {isUploadingIcon ? (
+                        <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
+                      ) : form.iconUrl ? (
+                        <><CheckCircle2 className="w-4 h-4 text-success" /> Replace icon</>
+                      ) : (
+                        <><Upload className="w-4 h-4" /> Upload icon</>
+                      )}
+                    </div>
+                  </label>
+                  {form.iconUrl && (
+                    <div className="w-10 h-10 rounded-md bg-white border border-border/40 flex items-center justify-center overflow-hidden">
+                      <img src={form.iconUrl} alt="icon" className="w-8 h-8 object-contain" />
+                    </div>
+                  )}
+                </div>
+                <Input placeholder="Or paste an image URL" value={form.iconUrl} onChange={(e) => setForm({ ...form, iconUrl: e.target.value })} className="text-xs mt-1" data-testid="input-wallet-icon-url" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                  <QrCode className="w-3.5 h-3.5" /> Wallet QR Code
+                </label>
+                <p className="text-[10px] text-muted-foreground">Upload an image of the QR code that users will scan to deposit.</p>
+                <div className="flex items-start gap-3 mt-2">
+                  <label className="flex-1 cursor-pointer">
+                    <input type="file" accept="image/*" className="hidden" onChange={handleQrUpload} data-testid="input-wallet-qr-upload" />
+                    <div className="flex items-center justify-center gap-2 h-10 rounded-md border border-border/40 bg-background hover:bg-accent/10 transition-colors px-4 text-xs">
+                      {isUploadingQr ? (
+                        <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
+                      ) : form.qrCodeImageUrl ? (
+                        <><CheckCircle2 className="w-4 h-4 text-success" /> Replace QR code</>
+                      ) : (
+                        <><Upload className="w-4 h-4" /> Upload QR code image</>
+                      )}
+                    </div>
+                  </label>
+                  {form.qrCodeImageUrl && (
+                    <div className="w-20 h-20 rounded-md bg-white border border-border/40 flex items-center justify-center overflow-hidden">
+                      <img src={form.qrCodeImageUrl} alt="QR" className="w-full h-full object-contain" data-testid="img-wallet-qr-preview" />
+                    </div>
+                  )}
+                </div>
+                {form.qrCodeImageUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive text-[10px] h-7 mt-1"
+                    onClick={() => setForm({ ...form, qrCodeImageUrl: "" })}
+                    data-testid="btn-remove-qr"
+                  >
+                    Remove QR code
+                  </Button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Order</label>
+                  <Input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} data-testid="input-wallet-sort" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</label>
+                  <Select value={form.isActive ? "true" : "false"} onValueChange={(v) => setForm({ ...form, isActive: v === "true" })}>
+                    <SelectTrigger data-testid="select-wallet-status"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Active</SelectItem>
+                      <SelectItem value="false">Disabled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                onClick={submit}
+                disabled={!form.symbol || !form.name || !form.address || createWallet.isPending || updateWallet.isPending}
+                data-testid="btn-save-wallet"
+              >
+                {(createWallet.isPending || updateWallet.isPending) && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                {editing ? "Save Changes" : "Create Wallet"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="border-border/50 bg-card/50">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Symbol</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Network</TableHead>
+                  <TableHead>Address</TableHead>
+                  <TableHead>QR</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {wallets.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                      No deposit wallets yet. Click "Add Wallet" to create one.
+                    </TableCell>
+                  </TableRow>
+                ) : wallets.map((w: any) => (
+                  <TableRow key={w.id} data-testid={`row-wallet-${w.id}`}>
+                    <TableCell className="font-bold">
+                      <div className="flex items-center gap-2">
+                        {w.iconUrl ? (
+                          <img src={w.iconUrl} alt={w.symbol} className="w-6 h-6 object-contain" />
+                        ) : (
+                          <ImageIcon className="w-5 h-5 text-muted-foreground" />
+                        )}
+                        {w.symbol}
+                      </div>
+                    </TableCell>
+                    <TableCell>{w.name}</TableCell>
+                    <TableCell>
+                      {w.network ? <Badge variant="outline" className="text-[10px]">{w.network}</Badge> : <span className="text-xs text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell className="font-mono text-[10px] max-w-[200px] truncate" title={w.address}>{w.address}</TableCell>
+                    <TableCell>
+                      {w.qrCodeImageUrl ? (
+                        <a href={w.qrCodeImageUrl} target="_blank" rel="noreferrer" className="inline-block">
+                          <img src={w.qrCodeImageUrl} alt="QR" className="w-10 h-10 object-contain rounded border border-border/40 bg-white" data-testid={`img-row-qr-${w.id}`} />
+                        </a>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground italic">No QR</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {w.isActive ? (
+                        <Badge className="bg-success/20 text-success border-success/30 text-[10px]">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">Disabled</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right space-x-1">
+                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openEdit(w)} data-testid={`btn-edit-wallet-${w.id}`}>
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => updateWallet.mutate({ id: w.id, data: { isActive: !w.isActive } })}
+                        data-testid={`btn-toggle-wallet-${w.id}`}
+                      >
+                        {w.isActive ? "Disable" : "Enable"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs text-destructive hover:bg-destructive/10"
+                        onClick={() => {
+                          if (confirm(`Delete ${w.symbol} wallet? This cannot be undone.`)) {
+                            deleteWallet.mutate(w.id);
+                          }
+                        }}
+                        data-testid={`btn-delete-wallet-${w.id}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function AdminPanel() {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -1155,6 +1519,9 @@ export default function AdminPanel() {
             <TabsTrigger value="instruments" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-instruments">
               <Settings className="w-4 h-4" /> Instruments
             </TabsTrigger>
+            <TabsTrigger value="wallets" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-wallets">
+              <WalletIcon className="w-4 h-4" /> Wallets
+            </TabsTrigger>
             <TabsTrigger value="support" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-support">
               <MessageSquare className="w-4 h-4" /> Support
               {openTicketCount > 0 && <Badge variant="destructive" className="text-[10px] ml-1 h-4 px-1">{openTicketCount}</Badge>}
@@ -1167,6 +1534,7 @@ export default function AdminPanel() {
           <TabsContent value="copy-traders"><CopyTradersTab /></TabsContent>
           <TabsContent value="ai-bots"><AiBotsTab /></TabsContent>
           <TabsContent value="instruments"><InstrumentsTab /></TabsContent>
+          <TabsContent value="wallets"><WalletsTab /></TabsContent>
           <TabsContent value="support"><SupportTab /></TabsContent>
         </Tabs>
       </div>

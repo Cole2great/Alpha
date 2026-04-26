@@ -244,6 +244,26 @@ export const insertSupportMessageSchema = createInsertSchema(supportMessages).om
 export type InsertSupportMessage = z.infer<typeof insertSupportMessageSchema>;
 export type SupportMessage = typeof supportMessages.$inferSelect;
 
+export const depositWallets = pgTable("deposit_wallets", {
+  id: serial("id").primaryKey(),
+  symbol: varchar("symbol").notNull(),
+  name: text("name").notNull(),
+  network: text("network"),
+  address: text("address").notNull(),
+  iconUrl: text("icon_url"),
+  qrCodeImageUrl: text("qr_code_image_url"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertDepositWalletSchema = createInsertSchema(depositWallets).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertDepositWallet = z.infer<typeof insertDepositWalletSchema>;
+export type DepositWallet = typeof depositWallets.$inferSelect;
+
 export const refreshTokens = pgTable("refresh_tokens", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id),

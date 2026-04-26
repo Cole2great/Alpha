@@ -34,13 +34,17 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const CRYPTO_TOKENS = [
-  { symbol: "BTC", name: "Bitcoin", icon: "https://cryptologos.cc/logos/bitcoin-btc-logo.png", address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh" },
-  { symbol: "ETH", name: "Ethereum", icon: "https://cryptologos.cc/logos/ethereum-eth-logo.png", address: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F" },
-  { symbol: "USDT", name: "Tether (TRC20)", icon: "https://cryptologos.cc/logos/tether-usdt-logo.png", address: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWWB" },
-  { symbol: "BNB", name: "BNB", icon: "https://cryptologos.cc/logos/bnb-bnb-logo.png", address: "bnb1grpf0955u0933vcxps776m92s59z066t6hk4a6" },
-  { symbol: "SOL", name: "Solana", icon: "https://cryptologos.cc/logos/solana-sol-logo.png", address: "HN7cABqLp46W1G1YvD" },
-];
+type DepositWalletItem = {
+  id: number;
+  symbol: string;
+  name: string;
+  network?: string | null;
+  address: string;
+  iconUrl?: string | null;
+  qrCodeImageUrl?: string | null;
+};
+
+const FALLBACK_ICON = "https://cryptologos.cc/logos/bitcoin-btc-logo.png";
 
 const WITHDRAW_METHODS = [
   { id: 'crypto', name: 'Cryptocurrency', icon: Bitcoin, color: 'text-orange-500' },
@@ -59,9 +63,9 @@ const BALANCE_LABELS: Record<string, string> = {
 
 export default function WalletPage() {
   const [selectedDepositMethod, setSelectedDepositMethod] = useState<string | null>(null);
-  const [selectedCrypto, setSelectedCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
+  const [selectedCrypto, setSelectedCrypto] = useState<DepositWalletItem | null>(null);
   const [selectedWithdrawMethod, setSelectedWithdrawMethod] = useState<string | null>(null);
-  const [selectedWithdrawCrypto, setSelectedWithdrawCrypto] = useState<typeof CRYPTO_TOKENS[0] | null>(null);
+  const [selectedWithdrawCrypto, setSelectedWithdrawCrypto] = useState<DepositWalletItem | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transferFrom, setTransferFrom] = useState("wallet");
   const [transferTo, setTransferTo] = useState("live");
@@ -78,6 +82,7 @@ export default function WalletPage() {
 
   const { data: balances = [], isLoading: balancesLoading } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
   const { data: transactions = [], isLoading: txLoading } = useQuery<any[]>({ queryKey: ["/api/finance/transactions"] });
+  const { data: depositWallets = [], isLoading: walletsLoading } = useQuery<DepositWalletItem[]>({ queryKey: ["/api/deposit-wallets"] });
 
   const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -317,27 +322,56 @@ export default function WalletPage() {
                       </div>
                       
                       {!selectedCrypto ? (
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                          {CRYPTO_TOKENS.map((token) => (
-                            <div 
-                              key={token.symbol} 
-                              className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group"
-                              onClick={() => setSelectedCrypto(token)}
-                            >
-                              <img src={token.icon} alt={token.name} className="w-10 h-10 mx-auto mb-3 group-hover:scale-110 transition-transform" />
-                              <div className="font-bold">{token.symbol}</div>
-                              <div className="text-[10px] text-muted-foreground uppercase">{token.name}</div>
-                            </div>
-                          ))}
-                        </div>
+                        walletsLoading ? (
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                            {Array.from({ length: 6 }).map((_, i) => (
+                              <Skeleton key={i} className="h-28 rounded-2xl" />
+                            ))}
+                          </div>
+                        ) : depositWallets.length === 0 ? (
+                          <div className="text-center py-10 text-sm text-muted-foreground">
+                            No crypto deposit options are currently available. Please contact support.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                            {depositWallets.map((token) => (
+                              <div
+                                key={token.id}
+                                className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group"
+                                onClick={() => setSelectedCrypto(token)}
+                                data-testid={`button-select-crypto-${token.symbol}`}
+                              >
+                                <img
+                                  src={token.iconUrl || FALLBACK_ICON}
+                                  alt={token.name}
+                                  className="w-10 h-10 mx-auto mb-3 group-hover:scale-110 transition-transform object-contain"
+                                  onError={(e) => { (e.target as HTMLImageElement).src = FALLBACK_ICON; }}
+                                />
+                                <div className="font-bold">{token.symbol}</div>
+                                <div className="text-[10px] text-muted-foreground uppercase">{token.network || token.name}</div>
+                              </div>
+                            ))}
+                          </div>
+                        )
                       ) : (
                         <div className="space-y-6">
                           <div className="bg-muted/30 p-6 rounded-2xl border border-border/40 flex flex-col items-center justify-center space-y-6 text-center">
                             <div className="bg-white p-3 rounded-2xl shadow-xl">
-                              <QrCode className="w-32 h-32 text-black" />
+                              {selectedCrypto.qrCodeImageUrl ? (
+                                <img
+                                  src={selectedCrypto.qrCodeImageUrl}
+                                  alt={`${selectedCrypto.name} wallet QR code`}
+                                  className="w-40 h-40 object-contain"
+                                  data-testid={`img-qr-${selectedCrypto.symbol}`}
+                                />
+                              ) : (
+                                <QrCode className="w-32 h-32 text-black" />
+                              )}
                             </div>
                             <div className="space-y-3 w-full max-sm:w-full max-w-sm">
-                              <Label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{selectedCrypto.name} Address</Label>
+                              <Label className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                                {selectedCrypto.name}{selectedCrypto.network ? ` (${selectedCrypto.network})` : ''} Address
+                              </Label>
                               <div className="flex gap-2">
                                 <Input value={selectedCrypto.address} readOnly className="font-mono text-sm h-12 bg-background border-border/40 text-center" />
                                 <Button size="icon" variant="outline" className="h-12 w-12 border-border/40 hover:bg-primary hover:text-primary-foreground transition-colors" onClick={() => {
@@ -519,26 +553,49 @@ export default function WalletPage() {
                           {selectedWithdrawMethod === 'crypto' && (
                             <div className="space-y-6">
                               {!selectedWithdrawCrypto ? (
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                                  {CRYPTO_TOKENS.map((token) => (
-                                    <div 
-                                      key={token.symbol} 
-                                      className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group"
-                                      onClick={() => setSelectedWithdrawCrypto(token)}
-                                    >
-                                      <img src={token.icon} alt={token.name} className="w-10 h-10 mx-auto mb-2 group-hover:scale-110 transition-transform" />
-                                      <div className="font-bold text-sm">{token.symbol}</div>
-                                      <div className="text-[10px] text-muted-foreground uppercase">{token.name}</div>
-                                    </div>
-                                  ))}
-                                </div>
+                                walletsLoading ? (
+                                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                    {Array.from({ length: 6 }).map((_, i) => (
+                                      <Skeleton key={i} className="h-24 rounded-2xl" />
+                                    ))}
+                                  </div>
+                                ) : depositWallets.length === 0 ? (
+                                  <div className="text-center py-6 text-sm text-muted-foreground">
+                                    No crypto withdrawal options are currently available.
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                    {depositWallets.map((token) => (
+                                      <div
+                                        key={token.id}
+                                        className="p-4 rounded-2xl border border-border/50 bg-card hover:border-primary/50 cursor-pointer transition-all text-center group"
+                                        onClick={() => setSelectedWithdrawCrypto(token)}
+                                        data-testid={`button-select-withdraw-crypto-${token.symbol}`}
+                                      >
+                                        <img
+                                          src={token.iconUrl || FALLBACK_ICON}
+                                          alt={token.name}
+                                          className="w-10 h-10 mx-auto mb-2 group-hover:scale-110 transition-transform object-contain"
+                                          onError={(e) => { (e.target as HTMLImageElement).src = FALLBACK_ICON; }}
+                                        />
+                                        <div className="font-bold text-sm">{token.symbol}</div>
+                                        <div className="text-[10px] text-muted-foreground uppercase">{token.network || token.name}</div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )
                               ) : (
                                 <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
                                   <div className="flex items-center gap-3 p-3 rounded-xl bg-primary/5 border border-primary/10">
-                                    <img src={selectedWithdrawCrypto.icon} alt="" className="w-6 h-6" />
+                                    <img
+                                      src={selectedWithdrawCrypto.iconUrl || FALLBACK_ICON}
+                                      alt=""
+                                      className="w-6 h-6 object-contain"
+                                      onError={(e) => { (e.target as HTMLImageElement).src = FALLBACK_ICON; }}
+                                    />
                                     <div>
                                       <div className="text-xs font-bold">{selectedWithdrawCrypto.name}</div>
-                                      <div className="text-[10px] text-muted-foreground">Network: {selectedWithdrawCrypto.symbol === 'USDT' ? 'TRC20' : 'Mainnet'}</div>
+                                      <div className="text-[10px] text-muted-foreground">Network: {selectedWithdrawCrypto.network || 'Mainnet'}</div>
                                     </div>
                                     <Button variant="ghost" size="sm" className="ml-auto text-[10px] h-7" onClick={() => setSelectedWithdrawCrypto(null)}>Change</Button>
                                   </div>

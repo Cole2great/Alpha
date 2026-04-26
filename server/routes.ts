@@ -127,6 +127,24 @@ export async function registerRoutes(
   const express = await import("express");
   app.use("/uploads", express.default.static(uploadsDir));
 
+  try {
+    const existingWallets = await storage.getDepositWallets(false);
+    if (existingWallets.length === 0) {
+      const defaults = [
+        { symbol: "BTC", name: "Bitcoin", network: "Mainnet", address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", iconUrl: "https://cryptologos.cc/logos/bitcoin-btc-logo.png", sortOrder: 1 },
+        { symbol: "ETH", name: "Ethereum", network: "ERC20", address: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F", iconUrl: "https://cryptologos.cc/logos/ethereum-eth-logo.png", sortOrder: 2 },
+        { symbol: "USDT", name: "Tether", network: "TRC20", address: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWWB", iconUrl: "https://cryptologos.cc/logos/tether-usdt-logo.png", sortOrder: 3 },
+        { symbol: "BNB", name: "BNB", network: "BEP20", address: "bnb1grpf0955u0933vcxps776m92s59z066t6hk4a6", iconUrl: "https://cryptologos.cc/logos/bnb-bnb-logo.png", sortOrder: 4 },
+        { symbol: "SOL", name: "Solana", network: "Mainnet", address: "HN7cABqLp46W1G1YvD", iconUrl: "https://cryptologos.cc/logos/solana-sol-logo.png", sortOrder: 5 },
+      ];
+      for (const w of defaults) {
+        await storage.createDepositWallet(w as any);
+      }
+    }
+  } catch (e) {
+    console.error("Failed to bootstrap deposit wallets:", e);
+  }
+
   app.post("/api/upload", authMiddleware, upload.single("file"), (req: Request, res: Response) => {
     if (!req.file) {
       return res.status(400).json({ message: "No file uploaded" });
@@ -1440,6 +1458,56 @@ export async function registerRoutes(
     try {
       const instrument = await storage.createInstrument(req.body);
       res.status(201).json(instrument);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── DEPOSIT WALLETS ───────────────────────────────────────────
+
+  app.get("/api/deposit-wallets", authMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const wallets = await storage.getDepositWallets(true);
+      res.json(wallets);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/deposit-wallets", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const wallets = await storage.getDepositWallets(false);
+      res.json(wallets);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/deposit-wallets", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const wallet = await storage.createDepositWallet(req.body);
+      res.status(201).json(wallet);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.patch("/api/admin/deposit-wallets/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateDepositWallet(parseInt(req.params.id), req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "Wallet not found" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.delete("/api/admin/deposit-wallets/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      await storage.deleteDepositWallet(parseInt(req.params.id));
+      res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
     }

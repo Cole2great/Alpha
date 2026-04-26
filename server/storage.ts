@@ -14,6 +14,7 @@ import {
   notifications, type Notification, type InsertNotification,
   supportTickets, type SupportTicket, type InsertSupportTicket,
   supportMessages, type SupportMessage, type InsertSupportMessage,
+  depositWallets, type DepositWallet, type InsertDepositWallet,
   refreshTokens, type RefreshToken, type InsertRefreshToken,
 } from "@shared/schema";
 
@@ -87,6 +88,12 @@ export interface IStorage {
   updateSupportTicket(id: number, data: Partial<SupportTicket>): Promise<SupportTicket | undefined>;
   getSupportMessages(ticketId: number): Promise<SupportMessage[]>;
   createSupportMessage(data: InsertSupportMessage): Promise<SupportMessage>;
+
+  getDepositWallets(activeOnly?: boolean): Promise<DepositWallet[]>;
+  getDepositWallet(id: number): Promise<DepositWallet | undefined>;
+  createDepositWallet(data: InsertDepositWallet): Promise<DepositWallet>;
+  updateDepositWallet(id: number, data: Partial<DepositWallet>): Promise<DepositWallet | undefined>;
+  deleteDepositWallet(id: number): Promise<void>;
 
   createRefreshToken(data: InsertRefreshToken): Promise<RefreshToken>;
   getRefreshToken(token: string): Promise<RefreshToken | undefined>;
@@ -374,6 +381,32 @@ export class DatabaseStorage implements IStorage {
   async createSupportMessage(data: InsertSupportMessage): Promise<SupportMessage> {
     const [message] = await db.insert(supportMessages).values(data).returning();
     return message;
+  }
+
+  async getDepositWallets(activeOnly?: boolean): Promise<DepositWallet[]> {
+    if (activeOnly) {
+      return await db.select().from(depositWallets).where(eq(depositWallets.isActive, true)).orderBy(depositWallets.sortOrder, depositWallets.id);
+    }
+    return await db.select().from(depositWallets).orderBy(depositWallets.sortOrder, depositWallets.id);
+  }
+
+  async getDepositWallet(id: number): Promise<DepositWallet | undefined> {
+    const [wallet] = await db.select().from(depositWallets).where(eq(depositWallets.id, id));
+    return wallet;
+  }
+
+  async createDepositWallet(data: InsertDepositWallet): Promise<DepositWallet> {
+    const [wallet] = await db.insert(depositWallets).values(data).returning();
+    return wallet;
+  }
+
+  async updateDepositWallet(id: number, data: Partial<DepositWallet>): Promise<DepositWallet | undefined> {
+    const [wallet] = await db.update(depositWallets).set(data).where(eq(depositWallets.id, id)).returning();
+    return wallet;
+  }
+
+  async deleteDepositWallet(id: number): Promise<void> {
+    await db.delete(depositWallets).where(eq(depositWallets.id, id));
   }
 
   async createRefreshToken(data: InsertRefreshToken): Promise<RefreshToken> {
