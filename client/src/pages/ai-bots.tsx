@@ -109,13 +109,18 @@ export default function AIBots() {
           </Badge>
         </div>
 
-        <div className="grid gap-6">
+        <div className="grid gap-6 md:grid-cols-2">
           {subsLoading ? (
-            <Card className="border-success/20 bg-success/5 overflow-hidden">
-              <CardContent className="p-6"><Skeleton className="h-20 w-full" /></CardContent>
-            </Card>
+            Array.from({ length: 2 }).map((_, i) => (
+              <Card key={i} className="border-success/20 bg-success/5 overflow-hidden">
+                <CardContent className="p-6 space-y-4">
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </CardContent>
+              </Card>
+            ))
           ) : activeSubscriptions.length === 0 ? (
-            <div className="text-center py-10 text-muted-foreground border border-dashed border-border/50 rounded-2xl">
+            <div className="md:col-span-2 text-center py-10 text-muted-foreground border border-dashed border-border/50 rounded-2xl">
               <Bot className="w-10 h-10 mx-auto mb-3 opacity-30" />
               <p>No active bot subscriptions — activate one below.</p>
             </div>
@@ -124,73 +129,71 @@ export default function AIBots() {
               const bot = bots.find((b: any) => b.id === sub.botId);
               const allocated = parseFloat(sub.allocatedAmount || "0");
               const pnl = parseFloat(sub.currentPnl || "0");
-              const dailyAvg = allocated > 0 ? ((pnl / allocated) * 100 / 30).toFixed(2) : "0.00";
-              const BotIcon = BOT_ICON[bot?.name || ""] ?? <Bot className="w-10 h-10" />;
+              const roi = allocated > 0 ? (pnl / allocated * 100) : 0;
+              const BotIcon = BOT_ICON[bot?.name || ""] ?? <Bot className="w-8 h-8" />;
               return (
                 <Card key={`active-${sub.id}`} className="border-success/20 bg-success/5 overflow-hidden" data-testid={`card-active-bot-${sub.id}`}>
                   <CardContent className="p-6">
-                    <div className="flex flex-col md:flex-row gap-6 items-center">
-                      <div className="flex-1 flex items-center gap-6">
-                        <div className="p-4 rounded-2xl bg-success/10 text-success">
-                          <div className="w-10 h-10 flex items-center justify-center">
-                            {BotIcon}
-                          </div>
+                    <div className="flex items-start justify-between mb-6">
+                      <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 rounded-2xl bg-success/10 text-success border-2 border-success/20 flex items-center justify-center flex-shrink-0">
+                          {BotIcon}
                         </div>
-                        <div className="space-y-1">
+                        <div>
                           <Link href={`/platform/ai-bots/${bot?.id || sub.botId}`}>
-                            <h3 className="text-xl font-bold hover:text-primary cursor-pointer">{bot?.name || "Bot"}</h3>
+                            <h3 className="font-bold text-lg hover:text-primary cursor-pointer">{bot?.name || "Bot"}</h3>
                           </Link>
-                          <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase font-bold tracking-wider">
-                            <span className="flex items-center gap-1"><History className="w-3 h-3" /> Since {new Date(sub.subscribedAt).toLocaleDateString()}</span>
-                            <span className="flex items-center gap-1 text-success"><Activity className="w-3 h-3 animate-pulse" /> Live</span>
+                          <div className="text-xs text-muted-foreground flex items-center gap-1">
+                            <History className="w-3 h-3" /> Since {new Date(sub.subscribedAt).toLocaleDateString()}
                           </div>
                         </div>
                       </div>
+                      <Badge className="bg-success text-white"><Activity className="w-3 h-3 mr-1 animate-pulse" /> Live</Badge>
+                    </div>
 
-                      <div className="hidden lg:flex gap-8 px-8 border-x border-success/10">
-                        <div className="text-center">
-                          <div className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Allocated</div>
-                          <div className="text-xl font-bold font-display">${allocated.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Net Profit</div>
-                          <div className={`text-xl font-bold font-display ${pnl >= 0 ? "text-success" : "text-destructive"}`}>
-                            {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
-                          </div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Daily Avg</div>
-                          <div className={`text-xl font-bold font-display ${parseFloat(dailyAvg) >= 0 ? "text-success" : "text-destructive"}`}>
-                            {parseFloat(dailyAvg) >= 0 ? "+" : ""}{dailyAvg}%
-                          </div>
+                    <div className="grid grid-cols-3 gap-4 mb-6">
+                      <div className="space-y-1">
+                        <div className="text-[10px] uppercase text-muted-foreground font-bold">Allocated</div>
+                        <div className="text-lg font-bold font-display" data-testid={`text-bot-allocated-${sub.id}`}>${allocated.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="text-[10px] uppercase text-muted-foreground font-bold">Profit</div>
+                        <div className={`text-lg font-bold font-display ${pnl >= 0 ? "text-success" : "text-destructive"}`} data-testid={`text-bot-pnl-${sub.id}`}>
+                          {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
                         </div>
                       </div>
+                      <div className="space-y-1">
+                        <div className="text-[10px] uppercase text-muted-foreground font-bold">ROI</div>
+                        <div className={`text-lg font-bold font-display ${roi >= 0 ? "text-success" : "text-destructive"}`} data-testid={`text-bot-roi-${sub.id}`}>
+                          {roi >= 0 ? "+" : ""}{roi.toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
 
-                      <div className="flex gap-3 w-full md:w-auto">
-                        <Button
-                          className="flex-1 bg-success hover:bg-success/90 text-white font-bold h-12"
-                          size="sm"
-                          onClick={() => openActivateDialog(bot?.id || sub.botId, bot?.name || "Bot")}
-                          data-testid={`button-topup-bot-${sub.id}`}
-                        >
-                          <PlusCircle className="w-4 h-4 mr-2" /> Top Up
+                    <div className="flex gap-3">
+                      <Button
+                        className="flex-1 bg-success hover:bg-success/90 text-white font-bold h-11"
+                        size="sm"
+                        onClick={() => openActivateDialog(bot?.id || sub.botId, bot?.name || "Bot")}
+                        data-testid={`button-topup-bot-${sub.id}`}
+                      >
+                        <PlusCircle className="w-4 h-4 mr-2" /> Top Up
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold h-11"
+                        size="sm"
+                        onClick={() => unsubscribeMutation.mutate(sub.id)}
+                        disabled={unsubscribeMutation.isPending}
+                        data-testid={`button-stop-bot-${sub.id}`}
+                      >
+                        <Pause className="w-4 h-4 mr-2" /> Stop Bot
+                      </Button>
+                      <Link href={`/platform/ai-bots/${bot?.id || sub.botId}`} className="flex-none">
+                        <Button variant="ghost" size="icon" className="h-11 w-11 border border-border/50">
+                          <ChevronRight className="w-5 h-5" />
                         </Button>
-                        <Button
-                          variant="outline"
-                          className="flex-1 border-destructive/20 text-destructive hover:bg-destructive/5 font-bold h-12"
-                          size="sm"
-                          onClick={() => unsubscribeMutation.mutate(sub.id)}
-                          disabled={unsubscribeMutation.isPending}
-                          data-testid={`button-stop-bot-${sub.id}`}
-                        >
-                          <Pause className="w-4 h-4 mr-2" /> Stop Bot
-                        </Button>
-                        <Link href={`/platform/ai-bots/${bot?.id || sub.botId}`} className="flex-none">
-                          <Button variant="ghost" size="icon" className="h-12 w-12 border border-border/50 bg-background/50">
-                            <ChevronRight className="w-5 h-5" />
-                          </Button>
-                        </Link>
-                      </div>
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>

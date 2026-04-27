@@ -396,8 +396,33 @@ function CopyTradersTab() {
   const { toast } = useToast();
   const [showCreate, setShowCreate] = useState(false);
   const [tradeDialog, setTradeDialog] = useState<number | null>(null);
-  const [form, setForm] = useState({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0" });
+  const [form, setForm] = useState({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0", avatar: "" });
   const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", pnlType: "profit", pnlAmount: "" });
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json();
+      setForm((f) => ({ ...f, avatar: data.url }));
+      toast({ title: "Avatar Uploaded" });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Upload Failed", description: err.message });
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
 
   const createTrader = useMutation({
     mutationFn: async (data: any) => {
@@ -408,7 +433,7 @@ function CopyTradersTab() {
       queryClient.invalidateQueries({ queryKey: ["/api/copy-trading/traders"] });
       toast({ title: "Trader created" });
       setShowCreate(false);
-      setForm({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0" });
+      setForm({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0", avatar: "" });
     },
   });
 
@@ -446,9 +471,34 @@ function CopyTradersTab() {
           <DialogTrigger asChild>
             <Button data-testid="btn-add-trader"><Plus className="w-4 h-4 mr-2" /> Add Trader</Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Create Copy Trader</DialogTitle></DialogHeader>
             <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Profile Picture (optional)</label>
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-border/40 bg-muted/30 flex items-center justify-center flex-shrink-0">
+                    {form.avatar ? (
+                      <img src={form.avatar} alt="avatar" className="w-full h-full object-cover" data-testid="img-trader-avatar-preview" />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-muted-foreground" />
+                    )}
+                  </div>
+                  <label className="flex-1 cursor-pointer">
+                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} data-testid="input-trader-avatar-upload" />
+                    <div className="flex items-center justify-center gap-2 h-10 rounded-md border border-border/40 bg-background hover:bg-accent/10 transition-colors px-4 text-xs">
+                      {isUploadingAvatar ? (
+                        <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
+                      ) : form.avatar ? (
+                        <><CheckCircle2 className="w-4 h-4 text-success" /> Replace photo</>
+                      ) : (
+                        <><Upload className="w-4 h-4" /> Upload photo</>
+                      )}
+                    </div>
+                  </label>
+                </div>
+                <Input placeholder="Or paste an image URL" value={form.avatar} onChange={(e) => setForm({ ...form, avatar: e.target.value })} className="text-xs mt-1" data-testid="input-trader-avatar-url" />
+              </div>
               <Input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-trader-name" />
               <Input placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} data-testid="input-trader-desc" />
               <Select value={form.riskLevel} onValueChange={(v) => setForm({ ...form, riskLevel: v })}>
@@ -465,7 +515,11 @@ function CopyTradersTab() {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={() => createTrader.mutate(form)} disabled={!form.name || createTrader.isPending} data-testid="btn-save-trader">
+              <Button
+                onClick={() => createTrader.mutate({ ...form, avatar: form.avatar.trim() || null })}
+                disabled={!form.name || createTrader.isPending}
+                data-testid="btn-save-trader"
+              >
                 {createTrader.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null} Create
               </Button>
             </DialogFooter>
