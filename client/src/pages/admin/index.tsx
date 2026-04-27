@@ -45,6 +45,7 @@ function UsersTab() {
   const { data: users = [], isLoading } = useQuery({ queryKey: ["/api/admin/users"] });
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [kycUser, setKycUser] = useState<any | null>(null);
 
   const updateUser = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => {
@@ -54,6 +55,7 @@ function UsersTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       toast({ title: "User updated" });
+      setKycUser(null);
     },
   });
 
@@ -111,28 +113,15 @@ function UsersTab() {
                     {new Date(u.createdAt).toLocaleDateString()}
                   </TableCell>
                   <TableCell className="text-right space-x-1">
-                    {u.kycStatus === "pending" && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs border-success/30 text-success hover:bg-success/10"
-                          onClick={() => updateUser.mutate({ id: u.id, data: { kycStatus: "approved" } })}
-                          data-testid={`btn-approve-kyc-${u.id}`}
-                        >
-                          <CheckCircle2 className="w-3 h-3 mr-1" /> Approve KYC
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10"
-                          onClick={() => updateUser.mutate({ id: u.id, data: { kycStatus: "declined" } })}
-                          data-testid={`btn-decline-kyc-${u.id}`}
-                        >
-                          <XCircle className="w-3 h-3 mr-1" /> Decline
-                        </Button>
-                      </>
-                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => setKycUser(u)}
+                      data-testid={`btn-view-kyc-${u.id}`}
+                    >
+                      <Eye className="w-3 h-3 mr-1" /> View KYC
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
@@ -150,6 +139,134 @@ function UsersTab() {
           </Table>
         </div>
       </CardContent>
+
+      <Dialog open={!!kycUser} onOpenChange={(o) => { if (!o) setKycUser(null); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-primary" /> KYC Details — {kycUser?.firstName} {kycUser?.lastName}
+            </DialogTitle>
+          </DialogHeader>
+          {kycUser && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between p-3 rounded-lg border border-border/40 bg-muted/30">
+                <div className="text-xs uppercase font-bold text-muted-foreground tracking-wider">Status</div>
+                <Badge
+                  variant="outline"
+                  className={`text-xs uppercase ${
+                    kycUser.kycStatus === "approved" ? "border-success/30 text-success bg-success/10" :
+                    kycUser.kycStatus === "pending" ? "border-warning/30 text-warning bg-warning/10" :
+                    kycUser.kycStatus === "declined" ? "border-destructive/30 text-destructive bg-destructive/10" :
+                    "border-border/50"
+                  }`}
+                  data-testid="text-kyc-status"
+                >
+                  {kycUser.kycStatus}
+                </Badge>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Personal Information</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Full Name</div>
+                    <div className="text-sm font-medium mt-1" data-testid="text-kyc-name">{kycUser.firstName} {kycUser.lastName}</div>
+                  </div>
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Email</div>
+                    <div className="text-sm font-medium mt-1 break-all" data-testid="text-kyc-email">{kycUser.email}</div>
+                  </div>
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Phone</div>
+                    <div className="text-sm font-medium mt-1" data-testid="text-kyc-phone">{kycUser.phone || "—"}</div>
+                  </div>
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Country</div>
+                    <div className="text-sm font-medium mt-1" data-testid="text-kyc-country">{kycUser.country || "—"}</div>
+                  </div>
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50 sm:col-span-2">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Address</div>
+                    <div className="text-sm font-medium mt-1" data-testid="text-kyc-address">{kycUser.address || "—"}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Financial Profile</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Employment Status</div>
+                    <div className="text-sm font-medium mt-1" data-testid="text-kyc-employment">{kycUser.employmentStatus || "—"}</div>
+                  </div>
+                  <div className="p-3 rounded-lg border border-border/40 bg-background/50">
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Monthly Income</div>
+                    <div className="text-sm font-medium mt-1" data-testid="text-kyc-income">{kycUser.monthlyIncome || "—"}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">ID Document</h4>
+                {kycUser.kycDocumentUrl ? (
+                  <div className="space-y-3">
+                    <div className="rounded-lg border border-border/40 bg-background/50 p-3 overflow-hidden">
+                      {/\.(pdf)$/i.test(kycUser.kycDocumentUrl) ? (
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm">PDF Document Submitted</div>
+                          <a href={kycUser.kycDocumentUrl} target="_blank" rel="noreferrer">
+                            <Button size="sm" variant="outline" data-testid="btn-open-kyc-doc">
+                              <ExternalLink className="w-3 h-3 mr-1" /> Open PDF
+                            </Button>
+                          </a>
+                        </div>
+                      ) : (
+                        <a href={kycUser.kycDocumentUrl} target="_blank" rel="noreferrer" className="block">
+                          <img
+                            src={kycUser.kycDocumentUrl}
+                            alt="KYC document"
+                            className="max-h-80 w-full object-contain rounded border border-border/30 bg-white"
+                            data-testid="img-kyc-document"
+                          />
+                          <div className="text-xs text-muted-foreground text-center mt-2">Click to open in new tab</div>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-lg border border-dashed border-border/50 text-center text-sm text-muted-foreground">
+                    No KYC document submitted by this user yet.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-2">
+            {kycUser?.kycStatus !== "approved" && (
+              <Button
+                variant="outline"
+                className="border-success/30 text-success hover:bg-success/10"
+                onClick={() => updateUser.mutate({ id: kycUser.id, data: { kycStatus: "approved" } })}
+                disabled={updateUser.isPending}
+                data-testid="btn-dialog-approve-kyc"
+              >
+                <CheckCircle2 className="w-4 h-4 mr-1" /> Approve
+              </Button>
+            )}
+            {kycUser?.kycStatus !== "declined" && (
+              <Button
+                variant="outline"
+                className="border-destructive/30 text-destructive hover:bg-destructive/10"
+                onClick={() => updateUser.mutate({ id: kycUser.id, data: { kycStatus: "declined" } })}
+                disabled={updateUser.isPending}
+                data-testid="btn-dialog-decline-kyc"
+              >
+                <XCircle className="w-4 h-4 mr-1" /> Decline
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => setKycUser(null)} data-testid="btn-dialog-close-kyc">Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
