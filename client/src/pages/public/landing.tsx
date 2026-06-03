@@ -42,10 +42,6 @@ export default function LandingPage() {
         <div className="container relative z-10 px-4 mx-auto text-center lg:text-left">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-6">
-              <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-semibold">
-                <Activity className="w-4 h-4" />
-                Live Trading — Real Market Prices
-              </div>
               <h1 className="text-4xl lg:text-6xl font-display font-bold tracking-tight leading-tight">
                 Trade Global Markets with <span className="text-primary">Confidence</span>
               </h1>

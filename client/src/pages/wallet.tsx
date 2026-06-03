@@ -449,7 +449,7 @@ export default function WalletPage() {
                               disabled={depositMutation.isPending || !depositAmount || parseFloat(depositAmount) <= 0}
                               data-testid="button-confirm-deposit"
                             >
-                              {depositMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Submitting...</> : `Submit Deposit Request — $${depositAmount || '0.00'}`}
+                              {depositMutation.isPending ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Processing...</> : `Confirm Deposit — $${depositAmount || '0.00'}`}
                             </Button>
                           </div>
                         </div>

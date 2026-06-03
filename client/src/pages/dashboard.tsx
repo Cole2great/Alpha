@@ -141,14 +141,14 @@ export default function Dashboard() {
               {/* Total Portfolio card */}
               <CarouselItem className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/5">
                 <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-                  <Card className="border-white/20 shadow-xl overflow-hidden relative group h-full" data-testid="total-portfolio-card">
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#0f2027] via-[#203a43] to-[#2c5364]" />
-                    <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity relative z-10">
-                      <PieChart className="w-24 h-24 -mr-8 -mt-8 rotate-12 text-white" />
+                  <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group h-full" data-testid="total-portfolio-card">
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
+                    <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
+                      <PieChart className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
                     </div>
                     <CardHeader className="pb-2 relative z-10">
-                      <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/70 flex items-center gap-2">
-                        <PieChart className="w-3.5 h-3.5 text-white/70" />
+                      <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
+                        <PieChart className="w-3.5 h-3.5 text-white" />
                         Total Portfolio
                       </CardTitle>
                     </CardHeader>
@@ -157,12 +157,12 @@ export default function Dashboard() {
                         ${totalPortfolio.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                       {mappedPositions.length > 0 ? (
-                        <div className={`text-xs mt-2 font-medium flex items-center gap-1 ${totalOpenPnl >= 0 ? "text-green-400" : "text-red-400"}`} data-testid="total-open-pnl">
+                        <div className={`text-xs mt-2 font-medium flex items-center gap-1 ${totalOpenPnl >= 0 ? "text-green-300" : "text-red-300"}`} data-testid="total-open-pnl">
                           {totalOpenPnl >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
                           {totalOpenPnl >= 0 ? "+" : ""}{totalOpenPnl.toFixed(2)} unrealised
                         </div>
                       ) : (
-                        <div className="text-xs mt-2 text-white/50 font-medium italic">All Accounts</div>
+                        <div className="text-xs mt-2 text-white/60 font-medium italic">All Accounts</div>
                       )}
                     </CardContent>
                   </Card>
