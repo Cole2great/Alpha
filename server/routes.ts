@@ -79,6 +79,24 @@ const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
 const priceCache: Map<string, { price: number; timestamp: number }> = new Map();
 const CACHE_TTL_MS = 5000;
 
+// Realistic base prices used as fallback when TwelveData API is unavailable
+const BASE_PRICES: Record<string, number> = {
+  // Forex
+  EURUSD: 1.0850, GBPUSD: 1.2700, USDJPY: 149.50, AUDUSD: 0.6500,
+  USDCAD: 1.3600, NZDUSD: 0.6000, USDCHF: 0.8900, EURGBP: 0.8550,
+  EURJPY: 162.20, GBPJPY: 189.80, AUDJPY: 97.20, EURAUD: 1.6700,
+  EURCHF: 0.9650, GBPAUD: 1.9550, CADJPY: 109.80,
+  // Crypto
+  BTCUSD: 67000, ETHUSD: 3500, SOLUSD: 150, XRPUSD: 0.52,
+  DOGEUSD: 0.15, ADAUSD: 0.45, DOTUSD: 7.50, BNBUSD: 580,
+  // Commodities
+  XAUUSD: 2330, XAGUSD: 27.50, USOIL: 78.50,
+  // Indices
+  US30: 38500, SPX500: 5250, NAS100: 18400, UK100: 7800, GER40: 18200,
+  // Stocks
+  NVDA: 875, TSLA: 175, AAPL: 190, GOOGL: 170, MSFT: 415, AMZN: 185, META: 500,
+};
+
 function toTwelveDataSymbol(symbol: string): string {
   return TWELVE_DATA_SYMBOL_MAP[symbol] || symbol;
 }
@@ -111,12 +129,43 @@ async function fetchPrice(symbol: string): Promise<number> {
     throw new Error(data.message || "No price in response");
   } catch (err: any) {
     console.warn(`[TwelveData] Fallback to simulated price for ${symbol}: ${err.message}`);
-    const instrument = await storage.getInstrumentBySymbol(symbol);
-    const base = instrument?.contractSize ? parseFloat(instrument.contractSize) : 100;
-    const simulatedPrice = base * (1 + (Math.random() - 0.5) * 0.01);
+    // Use realistic base prices — NOT contractSize as a price
+    const base = BASE_PRICES[symbol] ?? 100;
+    const simulatedPrice = base * (1 + (Math.random() - 0.5) * 0.002);
     priceCache.set(symbol, { price: simulatedPrice, timestamp: Date.now() });
     return simulatedPrice;
   }
+}
+
+/**
+ * Calculates PnL in USD for a position.
+ *
+ * Formula:
+ *   raw PnL = priceDiff × lotSize × contractSize
+ *
+ * For JPY-quoted pairs (symbol ends with "JPY"), the raw result is in JPY.
+ * Convert to USD by dividing by the current/exit price.
+ */
+function calculatePnl(
+  side: string,
+  entryPrice: Decimal,
+  exitPrice: Decimal,
+  lotSize: Decimal,
+  contractSize: Decimal,
+  symbol: string
+): Decimal {
+  const priceDiff = side === "buy"
+    ? exitPrice.minus(entryPrice)
+    : entryPrice.minus(exitPrice);
+
+  const rawPnl = priceDiff.mul(lotSize).mul(contractSize);
+
+  // JPY-quoted pairs: raw PnL is in JPY → divide by exit price to get USD
+  if (symbol.toUpperCase().endsWith("JPY") && exitPrice.gt(0)) {
+    return rawPnl.div(exitPrice);
+  }
+
+  return rawPnl;
 }
 
 export async function registerRoutes(
@@ -495,10 +544,20 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Instrument not found" });
       }
 
+      // Validate lot size against instrument limits
+      const minLot = new Decimal(instrument.minLot || "0.01");
+      const maxLot = new Decimal(instrument.maxLot || "100");
+      const lotSizeDecimal = new Decimal(lotSize);
+      if (lotSizeDecimal.lt(minLot) || lotSizeDecimal.gt(maxLot)) {
+        return res.status(400).json({
+          message: `Lot size must be between ${minLot.toFixed(2)} and ${maxLot.toFixed(2)}`,
+        });
+      }
+
       const currentPrice = await fetchPrice(symbol);
       const contractSize = new Decimal(instrument.contractSize || "100000");
       const leverage = new Decimal("1000");
-      const margin = new Decimal(lotSize).mul(contractSize).mul(currentPrice).div(leverage);
+      const margin = lotSizeDecimal.mul(contractSize).mul(currentPrice).div(leverage);
 
       const balance = await storage.getBalance(req.user.id, accountType);
       if (!balance || new Decimal(balance.amount).lt(margin)) {
@@ -565,12 +624,8 @@ export async function registerRoutes(
       const entryPrice = new Decimal(position.entryPrice);
       const exitPriceDecimal = new Decimal(exitPrice);
 
-      let pnl: Decimal;
-      if (position.side === "buy") {
-        pnl = exitPriceDecimal.minus(entryPrice).mul(lotSize).mul(contractSize);
-      } else {
-        pnl = entryPrice.minus(exitPriceDecimal).mul(lotSize).mul(contractSize);
-      }
+      // Use shared calculatePnl helper (handles JPY conversion automatically)
+      const pnl = calculatePnl(position.side, entryPrice, exitPriceDecimal, lotSize, contractSize, position.symbol);
 
       const closedPosition = await storage.updatePosition(positionId, {
         status: "closed",
@@ -1568,23 +1623,24 @@ export async function registerRoutes(
       });
 
       const openPositions = await storage.getAllOpenPositions();
-      for (const pos of openPositions) {
-        if (pos.symbol === symbol) {
-          const contractSize = new Decimal("100000");
+      const positionsForSymbol = openPositions.filter((p) => p.symbol === symbol);
+
+      if (positionsForSymbol.length > 0) {
+        // Fetch the instrument ONCE for this symbol to get the correct contractSize
+        const instrument = await storage.getInstrumentBySymbol(symbol);
+        const contractSize = new Decimal(instrument?.contractSize || "100000");
+
+        for (const pos of positionsForSymbol) {
           const lotSize = new Decimal(pos.lotSize);
           const entryPrice = new Decimal(pos.entryPrice);
-          const currentPrice = new Decimal(price);
+          const currentPriceDecimal = new Decimal(price);
 
-          let pnl: Decimal;
-          if (pos.side === "buy") {
-            pnl = currentPrice.minus(entryPrice).mul(lotSize).mul(contractSize);
-          } else {
-            pnl = entryPrice.minus(currentPrice).mul(lotSize).mul(contractSize);
-          }
+          // Use shared helper — handles JPY conversion and correct contractSize
+          const pnl = calculatePnl(pos.side, entryPrice, currentPriceDecimal, lotSize, contractSize, symbol);
 
           await storage.updatePosition(pos.id, {
             currentPrice: price.toString(),
-            pnl: pnl.toString(),
+            pnl: pnl.toDecimalPlaces(8).toString(),
           });
         }
       }

@@ -32,12 +32,39 @@ export default function Trade() {
   const { data: positions = [] } = useQuery<any[]>({ queryKey: ["/api/trading/positions?status=open"] });
 
   const price = priceData?.price ? parseFloat(priceData.price) : 0;
-  const isForex = instrument?.type === "forex";
-  const decimals = isForex ? 5 : 2;
+  const instrumentType = instrument?.type ?? "forex";
+  const isForex = instrumentType === "forex";
+  const isJpy = currentSymbol.toUpperCase().endsWith("JPY");
+  const decimals = isJpy ? 3 : isForex ? 5 : instrumentType === "crypto" ? 2 : 2;
   const contractSize = instrument?.contractSize ? parseFloat(instrument.contractSize) : 100000;
+  const minLot = instrument?.minLot ? parseFloat(instrument.minLot) : 0.01;
+  const maxLot = instrument?.maxLot ? parseFloat(instrument.maxLot) : 100;
+
   const liveBalance = balances.find((b: any) => b.type === "live");
   const liveBalanceAmount = liveBalance ? parseFloat(liveBalance.amount) : 0;
   const margin = price * lotSize * contractSize / 1000;
+
+  // Spread: realistic per instrument type
+  const spread = (() => {
+    if (!price) return 0;
+    if (isForex) return isJpy ? 0.03 : 0.0003;          // 3 pips
+    if (instrumentType === "crypto") return price * 0.0005; // 0.05%
+    if (instrumentType === "indices") return price * 0.0002; // 0.02%
+    if (instrumentType === "stocks") return price * 0.0003;  // 0.03%
+    return price * 0.0003;                                    // commodity / other
+  })();
+
+  // Pip value: value per 1 pip move for the current lot size
+  const pipSize = instrument?.pipSize ? parseFloat(instrument.pipSize) : (isJpy ? 0.01 : 0.0001);
+  const pipValue = (() => {
+    if (!price) return 0;
+    const rawPipValue = pipSize * lotSize * contractSize;
+    // For JPY pairs, convert pip value from JPY → USD
+    return isJpy ? rawPipValue / price : rawPipValue;
+  })();
+
+  const lotSizeError = price > 0 && (lotSize < minLot || lotSize > maxLot || isNaN(lotSize));
+  const canTrade = !lotSizeError && price > 0 && liveBalanceAmount >= margin;
 
   const openTradeMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/trading/open", { symbol: currentSymbol, side, lotSize, accountType: "live" }),
@@ -65,6 +92,13 @@ export default function Trade() {
   });
 
   const toggleSide = (newSide: "buy" | "sell") => setSide(newSide);
+
+  const adjustLot = (delta: number) => {
+    setLotSize((prev) => {
+      const next = parseFloat((prev + delta).toFixed(8));
+      return Math.min(maxLot, Math.max(minLot, next));
+    });
+  };
 
   const OrderPanel = ({ className }: { className?: string }) => (
     <div className={`space-y-4 ${className}`}>
@@ -94,34 +128,50 @@ export default function Trade() {
           >
             <div className="flex flex-col items-center leading-none gap-1">
               <span>SELL</span>
-              <span className="text-[10px] font-normal opacity-80">{price ? (price - 0.0003).toFixed(decimals) : "..."}</span>
+              {/* Sell price = bid = ask - spread */}
+              <span className="text-[10px] font-normal opacity-80">{price ? (price - spread).toFixed(decimals) : "..."}</span>
             </div>
           </Button>
         </div>
 
-        <div className="flex items-center justify-between bg-muted/30 rounded-xl p-2 border border-white/5">
-           <Button variant="ghost" size="icon" className="h-10 w-10 rounded-lg hover:bg-background" onClick={() => setLotSize(Math.max(0.01, parseFloat((lotSize - 0.01).toFixed(2))))}>
+        <div className={`flex items-center justify-between rounded-xl p-2 border transition-colors ${lotSizeError ? 'bg-destructive/10 border-destructive/40' : 'bg-muted/30 border-white/5'}`}>
+           <Button variant="ghost" size="icon" className="h-10 w-10 rounded-lg hover:bg-background" onClick={() => adjustLot(-minLot)}>
              <Minus className="w-5 h-5" />
            </Button>
            <div className="text-center flex-1">
-             <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-0.5">Lot Size</div>
+             <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-0.5">
+               Lot Size <span className="opacity-60 normal-case">({minLot}–{maxLot})</span>
+             </div>
              <input 
                type="number" 
                className="bg-transparent text-center font-display font-bold text-2xl w-full focus:outline-none text-foreground"
                value={lotSize}
-               onChange={(e) => setLotSize(parseFloat(e.target.value))}
-               step="0.01"
+               onChange={(e) => {
+                 const v = parseFloat(e.target.value);
+                 if (!isNaN(v)) setLotSize(v);
+               }}
+               step={minLot}
+               min={minLot}
+               max={maxLot}
                data-testid="input-lot-size"
              />
            </div>
-           <Button variant="ghost" size="icon" className="h-10 w-10 rounded-lg hover:bg-background" onClick={() => setLotSize(parseFloat((lotSize + 0.01).toFixed(2)))}>
+           <Button variant="ghost" size="icon" className="h-10 w-10 rounded-lg hover:bg-background" onClick={() => adjustLot(minLot)}>
              <Plus className="w-5 h-5" />
            </Button>
         </div>
 
-        <div className="flex justify-between text-xs text-muted-foreground px-2">
-          <span>Margin: <span className="text-foreground font-medium" data-testid="text-margin">${margin.toFixed(2)}</span></span>
+        {lotSizeError && (
+          <p className="text-xs text-destructive px-2" data-testid="lot-size-error">
+            Lot size must be between {minLot} and {maxLot}
+          </p>
+        )}
+
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground px-1">
+          <span>Margin: <span className="text-foreground font-medium" data-testid="text-margin">${isNaN(margin) ? "—" : margin.toFixed(2)}</span></span>
           <span>Balance: <span className="text-foreground font-medium" data-testid="text-balance">${liveBalanceAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></span>
+          <span>Pip value: <span className="text-foreground font-medium" data-testid="text-pip-value">${isNaN(pipValue) ? "—" : pipValue.toFixed(2)}</span></span>
+          <span>Spread: <span className="text-foreground font-medium" data-testid="text-spread">{spread.toFixed(decimals)}</span></span>
         </div>
 
         <div className="pt-4 space-y-3 hidden md:block">
@@ -134,9 +184,9 @@ export default function Trade() {
              <Switch />
            </div>
            <Button 
-             className="w-full mt-4 bg-primary text-primary-foreground font-bold h-12"
+             className="w-full mt-4 bg-primary text-primary-foreground font-bold h-12 disabled:opacity-50"
              onClick={() => openTradeMutation.mutate()}
-             disabled={openTradeMutation.isPending || !price}
+             disabled={openTradeMutation.isPending || !canTrade}
              data-testid="button-place-order"
            >
              {openTradeMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Placing...</> : `Place ${side === 'buy' ? 'Buy' : 'Sell'} Order`}
@@ -267,9 +317,11 @@ export default function Trade() {
                <div className="mt-8 pt-8 border-t border-white/5">
                  <h3 className="text-sm font-medium mb-4">Market Info</h3>
                  <div className="space-y-2 text-sm">
-                   <div className="flex justify-between"><span className="text-muted-foreground">Spread</span> <span>0.8</span></div>
-                   <div className="flex justify-between"><span className="text-muted-foreground">Swap Long</span> <span className="text-destructive">-5.2</span></div>
-                   <div className="flex justify-between"><span className="text-muted-foreground">Swap Short</span> <span className="text-success">+2.1</span></div>
+                   <div className="flex justify-between"><span className="text-muted-foreground">Spread</span> <span data-testid="market-spread">{spread > 0 ? spread.toFixed(decimals) : "—"}</span></div>
+                   <div className="flex justify-between"><span className="text-muted-foreground">Pip Value (1 lot)</span> <span data-testid="market-pip-value">${price > 0 ? (pipSize * 1 * contractSize / (isJpy ? price : 1)).toFixed(2) : "—"}</span></div>
+                   <div className="flex justify-between"><span className="text-muted-foreground">Contract Size</span> <span>{contractSize.toLocaleString()}</span></div>
+                   <div className="flex justify-between"><span className="text-muted-foreground">Leverage</span> <span>1:1000</span></div>
+                   <div className="flex justify-between"><span className="text-muted-foreground">Min Lot</span> <span>{minLot}</span></div>
                    <div className="flex justify-between"><span className="text-muted-foreground">Session</span> <span className="text-success">Open</span></div>
                  </div>
                </div>
@@ -287,9 +339,9 @@ export default function Trade() {
         
         <div className="md:hidden">
           <Button 
-            className="w-full bg-primary text-primary-foreground font-bold h-12"
+            className="w-full bg-primary text-primary-foreground font-bold h-12 disabled:opacity-50"
             onClick={() => openTradeMutation.mutate()}
-            disabled={openTradeMutation.isPending || !price}
+            disabled={openTradeMutation.isPending || !canTrade}
             data-testid="button-place-order-mobile"
           >
             {openTradeMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Placing...</> : `Place ${side === 'buy' ? 'Buy' : 'Sell'} Order`}
