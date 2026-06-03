@@ -118,51 +118,12 @@ export default function Dashboard() {
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
-      {/* Portfolio Value Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-8 pb-2 border-b border-border/30"
-        data-testid="portfolio-header"
-      >
-        <div>
-          <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground mb-1">Total Portfolio Value</div>
-          {balancesLoading ? (
-            <Skeleton className="h-10 w-44" />
-          ) : (
-            <div className="text-4xl font-display font-bold tracking-tight" data-testid="total-portfolio-value">
-              ${totalPortfolio.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-          )}
-        </div>
-        {!positionsLoading && mappedPositions.length > 0 && (
-          <div className="flex items-center gap-2 sm:mb-1">
-            <Badge
-              className={`text-sm font-bold px-3 py-1 ${totalOpenPnl >= 0 ? "bg-green-500/15 text-green-500 border-green-500/20" : "bg-red-500/15 text-red-500 border-red-500/20"}`}
-              data-testid="total-open-pnl"
-            >
-              {totalOpenPnl >= 0 ? <ArrowUpRight className="w-3.5 h-3.5 mr-1" /> : <ArrowDownRight className="w-3.5 h-3.5 mr-1" />}
-              {totalOpenPnl >= 0 ? "+" : ""}{totalOpenPnl.toFixed(2)} USD unrealised
-            </Badge>
-            <span className="text-xs text-muted-foreground">{mappedPositions.length} open position{mappedPositions.length !== 1 ? "s" : ""}</span>
-          </div>
-        )}
-        <div className="sm:ml-auto">
-          <Button size="sm" variant="outline" className="font-bold border-border/50" asChild>
-            <Link href="/platform/wallet">
-              <Plus className="w-4 h-4 mr-1.5" /> Deposit
-            </Link>
-          </Button>
-        </div>
-      </motion.div>
-
-      {/* Balance Cards Carousel */}
+      {/* Balance Cards Carousel — Total Portfolio card is first */}
       <Carousel className="w-full">
         <CarouselContent className="-ml-4">
           {balancesLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <CarouselItem key={i} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
+            Array.from({ length: 5 }).map((_, i) => (
+              <CarouselItem key={i} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/5">
                 <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative">
                   <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
                   <CardHeader className="pb-2 relative z-10">
@@ -176,43 +137,71 @@ export default function Dashboard() {
               </CarouselItem>
             ))
           ) : (
-            mappedBalances.map((balance) => {
-              const Icon = getBalanceIcon(balance.id);
-              return (
-                <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/4">
-                  <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-                    <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group">
-                      <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
-                      
-                      <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
-                        <Icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
+            <>
+              {/* Total Portfolio card */}
+              <CarouselItem className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/5">
+                <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
+                  <Card className="border-white/20 shadow-xl overflow-hidden relative group h-full" data-testid="total-portfolio-card">
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#0f2027] via-[#203a43] to-[#2c5364]" />
+                    <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity relative z-10">
+                      <PieChart className="w-24 h-24 -mr-8 -mt-8 rotate-12 text-white" />
+                    </div>
+                    <CardHeader className="pb-2 relative z-10">
+                      <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/70 flex items-center gap-2">
+                        <PieChart className="w-3.5 h-3.5 text-white/70" />
+                        Total Portfolio
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="relative z-10">
+                      <div className="text-2xl font-display font-bold tracking-tight text-white" data-testid="total-portfolio-value">
+                        ${totalPortfolio.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
-                      
-                      <CardHeader className="pb-2 relative z-10">
-                        <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
-                          <Icon className="w-3.5 h-3.5 text-white" />
-                          {balance.label}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="relative z-10">
-                        <div className="text-2xl font-display font-bold tracking-tight text-white">
-                          ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      {mappedPositions.length > 0 ? (
+                        <div className={`text-xs mt-2 font-medium flex items-center gap-1 ${totalOpenPnl >= 0 ? "text-green-400" : "text-red-400"}`} data-testid="total-open-pnl">
+                          {totalOpenPnl >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                          {totalOpenPnl >= 0 ? "+" : ""}{totalOpenPnl.toFixed(2)} unrealised
                         </div>
-                        {balance.id !== 'wallet' ? (
-                          <div className="text-xs mt-2 text-white/60 font-medium italic">
-                            Trading Account
+                      ) : (
+                        <div className="text-xs mt-2 text-white/50 font-medium italic">All Accounts</div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              </CarouselItem>
+
+              {/* Individual balance cards */}
+              {mappedBalances.map((balance) => {
+                const Icon = getBalanceIcon(balance.id);
+                return (
+                  <CarouselItem key={balance.id} className="pl-4 basis-[85%] md:basis-1/3 lg:basis-1/5">
+                    <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
+                      <Card className="border-primary/20 bg-primary text-primary-foreground shadow-xl overflow-hidden relative group">
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#1F7AE0] to-[#1565C0] opacity-100" />
+                        <div className="absolute top-0 right-0 p-3 opacity-20 transition-opacity group-hover:opacity-30 text-white relative z-10">
+                          <Icon className="w-24 h-24 -mr-8 -mt-8 rotate-12" />
+                        </div>
+                        <CardHeader className="pb-2 relative z-10">
+                          <CardTitle className="text-xs font-bold uppercase tracking-widest text-white/80 flex items-center gap-2">
+                            <Icon className="w-3.5 h-3.5 text-white" />
+                            {balance.label}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="relative z-10">
+                          <div className="text-2xl font-display font-bold tracking-tight text-white">
+                            ${balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                           </div>
-                        ) : (
-                          <div className="text-xs mt-2 text-white/60 font-medium italic">
-                            Available Funds
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                </CarouselItem>
-              );
-            })
+                          {balance.id !== 'wallet' ? (
+                            <div className="text-xs mt-2 text-white/60 font-medium italic">Trading Account</div>
+                          ) : (
+                            <div className="text-xs mt-2 text-white/60 font-medium italic">Available Funds</div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  </CarouselItem>
+                );
+              })}
+            </>
           )}
         </CarouselContent>
       </Carousel>

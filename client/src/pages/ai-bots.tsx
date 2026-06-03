@@ -255,7 +255,7 @@ export default function AIBots() {
                         <p className="text-sm text-muted-foreground line-clamp-2">{bot.description}</p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-3 gap-3">
                         <div className="space-y-1 text-center bg-muted/30 p-3 rounded-xl">
                           <span className="text-[10px] text-muted-foreground uppercase font-bold">Monthly ROI</span>
                           <div className="text-lg font-bold text-success">+{totalReturn.toFixed(1)}%</div>
@@ -263,6 +263,10 @@ export default function AIBots() {
                         <div className="space-y-1 text-center bg-muted/30 p-3 rounded-xl">
                           <span className="text-[10px] text-muted-foreground uppercase font-bold">Accuracy</span>
                           <div className="text-lg font-bold">{accuracy.toFixed(1)}%</div>
+                        </div>
+                        <div className="space-y-1 text-center bg-muted/30 p-3 rounded-xl">
+                          <span className="text-[10px] text-muted-foreground uppercase font-bold">Users</span>
+                          <div className="text-lg font-bold" data-testid={`text-bot-subscribers-${bot.id}`}>{(bot.totalSubscribers ?? 0).toLocaleString()}</div>
                         </div>
                       </div>
 

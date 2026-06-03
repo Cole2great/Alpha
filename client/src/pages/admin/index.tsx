@@ -516,6 +516,8 @@ function CopyTradersTab() {
   const [form, setForm] = useState({ name: "", description: "", riskLevel: "medium", totalReturn: "0", winRate: "0", avatar: "" });
   const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", pnlType: "profit", pnlAmount: "" });
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  // Inline copier-count editor state: { [traderId]: inputValue }
+  const [copierInputs, setCopierInputs] = useState<Record<number, string>>({});
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -670,7 +672,32 @@ function CopyTradersTab() {
                     <TableCell>
                       <Badge variant="outline" className="text-[10px] uppercase">{t.riskLevel}</Badge>
                     </TableCell>
-                    <TableCell>{t.totalCopiers}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 min-w-[130px]">
+                        <Input
+                          type="number"
+                          min={0}
+                          className="h-7 w-20 text-xs px-2"
+                          value={copierInputs[t.id] ?? String(t.totalCopiers)}
+                          onChange={(e) => setCopierInputs((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                          data-testid={`input-copiers-${t.id}`}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs px-2"
+                          onClick={() => {
+                            const val = parseInt(copierInputs[t.id] ?? String(t.totalCopiers), 10);
+                            if (!isNaN(val) && val >= 0) {
+                              updateTrader.mutate({ id: t.id, data: { totalCopiers: val } });
+                            }
+                          }}
+                          data-testid={`btn-set-copiers-${t.id}`}
+                        >
+                          Set
+                        </Button>
+                      </div>
+                    </TableCell>
                     <TableCell>
                       {t.isActive ? (
                         <Badge className="bg-success/20 text-success border-success/30 text-[10px]">Active</Badge>
@@ -764,6 +791,8 @@ function AiBotsTab() {
   const [tradeDialog, setTradeDialog] = useState<number | null>(null);
   const [form, setForm] = useState({ name: "", description: "", strategy: "", riskLevel: "medium", totalReturn: "0", accuracy: "0" });
   const [tradeForm, setTradeForm] = useState({ symbol: "EURUSD", side: "buy", pnlType: "profit", pnlAmount: "" });
+  // Inline subscriber-count editor state: { [botId]: inputValue }
+  const [subscriberInputs, setSubscriberInputs] = useState<Record<number, string>>({});
 
   const createBot = useMutation({
     mutationFn: async (data: any) => {
@@ -851,6 +880,7 @@ function AiBotsTab() {
                   <TableHead>Return</TableHead>
                   <TableHead>Accuracy</TableHead>
                   <TableHead>Risk</TableHead>
+                  <TableHead>Subscribers</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -864,6 +894,32 @@ function AiBotsTab() {
                     <TableCell>{parseFloat(b.accuracy || "0").toFixed(1)}%</TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-[10px] uppercase">{b.riskLevel}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 min-w-[130px]">
+                        <Input
+                          type="number"
+                          min={0}
+                          className="h-7 w-20 text-xs px-2"
+                          value={subscriberInputs[b.id] ?? String(b.totalSubscribers ?? 0)}
+                          onChange={(e) => setSubscriberInputs((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                          data-testid={`input-subscribers-${b.id}`}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs px-2"
+                          onClick={() => {
+                            const val = parseInt(subscriberInputs[b.id] ?? String(b.totalSubscribers ?? 0), 10);
+                            if (!isNaN(val) && val >= 0) {
+                              updateBot.mutate({ id: b.id, data: { totalSubscribers: val } });
+                            }
+                          }}
+                          data-testid={`btn-set-subscribers-${b.id}`}
+                        >
+                          Set
+                        </Button>
+                      </div>
                     </TableCell>
                     <TableCell>
                       {b.isActive ? (

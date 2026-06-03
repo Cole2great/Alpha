@@ -172,6 +172,7 @@ export const aiBots = pgTable("ai_bots", {
   accuracy: numeric("accuracy", { precision: 20, scale: 8 }).notNull().default("0"),
   riskLevel: text("risk_level").notNull().default("medium"),
   isActive: boolean("is_active").notNull().default(true),
+  totalSubscribers: integer("total_subscribers").notNull().default(0),
 });
 
 export const insertAiBotSchema = createInsertSchema(aiBots).omit({

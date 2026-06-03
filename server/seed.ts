@@ -170,6 +170,7 @@ import bcrypt from "bcryptjs";
           totalReturn: "89.4",
           accuracy: "92",
           riskLevel: "low",
+          totalSubscribers: 4820,
         },
         {
           name: "Neural Scalper",
@@ -178,6 +179,7 @@ import bcrypt from "bcryptjs";
           totalReturn: "156.2",
           accuracy: "88",
           riskLevel: "high",
+          totalSubscribers: 2340,
         },
         {
           name: "Delta Hedger",
@@ -186,6 +188,7 @@ import bcrypt from "bcryptjs";
           totalReturn: "42.5",
           accuracy: "95",
           riskLevel: "medium",
+          totalSubscribers: 3105,
         },
         {
           name: "Quantum Trend",
@@ -194,6 +197,7 @@ import bcrypt from "bcryptjs";
           totalReturn: "127.8",
           accuracy: "85",
           riskLevel: "medium",
+          totalSubscribers: 1870,
         },
         {
           name: "GridMaster AI",
@@ -202,6 +206,7 @@ import bcrypt from "bcryptjs";
           totalReturn: "64.3",
           accuracy: "91",
           riskLevel: "low",
+          totalSubscribers: 5630,
         },
       ])
       .returning();
