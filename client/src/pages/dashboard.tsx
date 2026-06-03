@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
 import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, ArrowDownRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap, ShieldCheck, PieChart, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Copy, Plus, TrendingUp, BarChart2, ArrowRight, Bot, Wallet, Activity, Zap, ShieldCheck, PieChart, RefreshCw, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
@@ -43,6 +44,11 @@ export default function Dashboard() {
     queryKey: ["/api/finance/transactions"],
   });
 
+  const { data: openPositions = [], isLoading: positionsLoading } = useQuery<any[]>({
+    queryKey: ["/api/trading/positions"],
+    refetchInterval: 5000,
+  });
+
   useEffect(() => {
     if (user) {
       const shownKey = `welcome_shown_${user.id}`;
@@ -67,6 +73,21 @@ export default function Dashboard() {
     amount: parseFloat(b.amount) || 0,
     currency: b.currency || "USD",
   }));
+
+  const totalPortfolio = mappedBalances.reduce((sum, b) => sum + b.amount, 0);
+
+  const mappedPositions = (openPositions as any[]).map((p: any) => ({
+    id: p.id,
+    symbol: p.symbol,
+    side: p.side,
+    lotSize: parseFloat(p.lotSize) || 0,
+    entryPrice: parseFloat(p.entryPrice) || 0,
+    currentPrice: parseFloat(p.currentPrice ?? p.entryPrice) || 0,
+    pnl: parseFloat(p.currentPnl ?? p.pnl ?? 0),
+    openedAt: p.openedAt ? new Date(p.openedAt).toLocaleDateString() : "",
+  }));
+
+  const totalOpenPnl = mappedPositions.reduce((sum, p) => sum + p.pnl, 0);
 
   const mappedTrades = trades.map((t: any) => ({
     id: t.id,
@@ -97,6 +118,45 @@ export default function Dashboard() {
 
   return (
     <div className="container p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
+      {/* Portfolio Value Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-8 pb-2 border-b border-border/30"
+        data-testid="portfolio-header"
+      >
+        <div>
+          <div className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground mb-1">Total Portfolio Value</div>
+          {balancesLoading ? (
+            <Skeleton className="h-10 w-44" />
+          ) : (
+            <div className="text-4xl font-display font-bold tracking-tight" data-testid="total-portfolio-value">
+              ${totalPortfolio.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          )}
+        </div>
+        {!positionsLoading && mappedPositions.length > 0 && (
+          <div className="flex items-center gap-2 sm:mb-1">
+            <Badge
+              className={`text-sm font-bold px-3 py-1 ${totalOpenPnl >= 0 ? "bg-green-500/15 text-green-500 border-green-500/20" : "bg-red-500/15 text-red-500 border-red-500/20"}`}
+              data-testid="total-open-pnl"
+            >
+              {totalOpenPnl >= 0 ? <ArrowUpRight className="w-3.5 h-3.5 mr-1" /> : <ArrowDownRight className="w-3.5 h-3.5 mr-1" />}
+              {totalOpenPnl >= 0 ? "+" : ""}{totalOpenPnl.toFixed(2)} USD unrealised
+            </Badge>
+            <span className="text-xs text-muted-foreground">{mappedPositions.length} open position{mappedPositions.length !== 1 ? "s" : ""}</span>
+          </div>
+        )}
+        <div className="sm:ml-auto">
+          <Button size="sm" variant="outline" className="font-bold border-border/50" asChild>
+            <Link href="/platform/wallet">
+              <Plus className="w-4 h-4 mr-1.5" /> Deposit
+            </Link>
+          </Button>
+        </div>
+      </motion.div>
+
       {/* Balance Cards Carousel */}
       <Carousel className="w-full">
         <CarouselContent className="-ml-4">
@@ -184,6 +244,74 @@ export default function Dashboard() {
           </Link>
         </Button>
       </div>
+
+      {/* Open Positions */}
+      {(positionsLoading || mappedPositions.length > 0) && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold font-display tracking-tight flex items-center gap-2">
+              <Activity className="w-5 h-5 text-primary" />
+              Open Positions
+              {!positionsLoading && (
+                <Badge className="bg-primary/10 text-primary border-primary/20 font-bold">{mappedPositions.length}</Badge>
+              )}
+            </h2>
+            <Button variant="ghost" size="sm" className="text-primary hover:text-primary/80 text-xs font-bold uppercase tracking-wider" asChild>
+              <Link href="/platform/trade/EURUSD">Trade <ArrowRight className="w-3.5 h-3.5 ml-1.5" /></Link>
+            </Button>
+          </div>
+
+          <Card className="border-border/40 bg-card/50" data-testid="open-positions-card">
+            <CardContent className="p-0">
+              {positionsLoading ? (
+                Array.from({ length: 2 }).map((_, i) => (
+                  <div key={i} className={`flex items-center justify-between p-4 ${i !== 1 ? "border-b border-border/40" : ""}`}>
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-10 h-10 rounded-xl" />
+                      <div><Skeleton className="h-4 w-16 mb-1" /><Skeleton className="h-3 w-28" /></div>
+                    </div>
+                    <div className="text-right"><Skeleton className="h-4 w-20 mb-1" /><Skeleton className="h-3 w-14" /></div>
+                  </div>
+                ))
+              ) : (
+                mappedPositions.map((pos, i) => (
+                  <Link key={pos.id} href={`/platform/trade/${pos.symbol}`}>
+                    <div
+                      className={`flex items-center justify-between p-4 hover:bg-accent/5 transition-colors cursor-pointer ${i !== mappedPositions.length - 1 ? "border-b border-border/40" : ""}`}
+                      data-testid={`row-position-${pos.id}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs border ${
+                          pos.side === "buy" ? "bg-success/10 text-success border-success/20" : "bg-destructive/10 text-destructive border-destructive/20"
+                        }`}>
+                          {pos.symbol.substring(0, 3)}
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm tracking-tight">{pos.symbol}</div>
+                          <div className="text-[10px] text-muted-foreground uppercase font-semibold flex items-center gap-1.5">
+                            <span className={pos.side === "buy" ? "text-success" : "text-destructive"}>{pos.side?.toUpperCase()}</span>
+                            <span>• {pos.lotSize} lots</span>
+                            <span>• Entry {pos.entryPrice.toFixed(5)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right flex items-center gap-3">
+                        <div>
+                          <div className={`font-bold text-sm ${pos.pnl >= 0 ? "text-success" : "text-destructive"}`}>
+                            {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(2)} USD
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">{pos.openedAt}</div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-muted-foreground/50 shrink-0" />
+                      </div>
+                    </div>
+                  </Link>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-8">
         {/* Recent Trading Activity */}

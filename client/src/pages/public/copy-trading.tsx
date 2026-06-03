@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Link } from "wouter";
 import {
   CheckCircle2,
@@ -16,21 +19,15 @@ import {
 } from "lucide-react";
 import copyTradingHero from "@assets/370527A5-BD04-4D7D-81B1-E9E2E41B7F51_1774297138719.png";
 
-const topTraders = [
-  { name: "Jacob Fisher", initials: "JF", country: "US", tag: "Veteran Trader", totalReturn: "+154.84%", monthly: "+32.51%", subscribers: 83, winRate: "79%", risk: "Medium", verified: true },
-  { name: "Emily Chen", initials: "EC", country: "CN", tag: "Risk Manager", totalReturn: "+138.27%", monthly: "+29.34%", subscribers: 624, winRate: "81%", risk: "Low", verified: true },
-  { name: "Marcus Wolf", initials: "MW", country: "DE", tag: "Scalp Expert", totalReturn: "+245.13%", monthly: "+41.2%", subscribers: 312, winRate: "68%", risk: "High", verified: true },
-  { name: "Priya Patel", initials: "PP", country: "IN", tag: "Swing Trader", totalReturn: "+92.46%", monthly: "+18.9%", subscribers: 187, winRate: "84%", risk: "Low", verified: true },
-  { name: "Alex Rivera", initials: "AR", country: "BR", tag: "Trend Follower", totalReturn: "+187.5%", monthly: "+28.7%", subscribers: 501, winRate: "73%", risk: "Medium", verified: true },
-  { name: "Yuki Tanaka", initials: "YT", country: "JP", tag: "Quant Trader", totalReturn: "+121.3%", monthly: "+22.1%", subscribers: 249, winRate: "76%", risk: "Low", verified: false },
-];
-
 const riskColor = (risk: string) =>
-  risk === "Low" ? "bg-green-500/10 text-green-500" :
-  risk === "Medium" ? "bg-yellow-500/10 text-yellow-500" :
-  "bg-red-500/10 text-red-500";
+  risk === "low" ? "bg-green-500/10 text-green-500" :
+  risk === "high" ? "bg-red-500/10 text-red-500" :
+  "bg-yellow-500/10 text-yellow-500";
 
 export default function PublicCopyTradingPage() {
+  const { data: rawTraders = [], isLoading: tradersLoading } = useQuery<any[]>({ queryKey: ["/api/copy-trading/traders"] });
+  const traders = rawTraders.filter((t: any) => t.isActive).slice(0, 6);
+
   return (
     <div className="flex flex-col">
 
@@ -151,54 +148,72 @@ export default function PublicCopyTradingPage() {
             </Link>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {topTraders.map((trader) => (
-              <div key={trader.name} className="p-5 rounded-2xl bg-card border border-border/50 hover:border-primary/40 hover:shadow-lg transition-all group">
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary text-sm shrink-0">
-                    {trader.initials}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold truncate">{trader.name}</span>
-                      <span className="text-[10px] font-bold bg-muted text-muted-foreground px-1.5 py-0.5 rounded shrink-0">{trader.country}</span>
-                      {trader.verified && <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />}
+          {tradersLoading ? (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-56 rounded-2xl" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {traders.map((trader: any) => {
+                const nameParts = (trader.name ?? "").split(" ");
+                const initials = `${nameParts[0]?.[0] ?? ""}${nameParts[1]?.[0] ?? ""}`.toUpperCase() || "TR";
+                const totalReturn = parseFloat(trader.totalReturn ?? 0);
+                const winRate = parseFloat(trader.winRate ?? 0);
+                const returnPct = `${totalReturn >= 0 ? "+" : ""}${totalReturn.toFixed(2)}%`;
+                const winRatePct = `${winRate.toFixed(0)}%`;
+                return (
+                  <div key={trader.id} className="p-5 rounded-2xl bg-card border border-border/50 hover:border-primary/40 hover:shadow-lg transition-all group">
+                    <div className="flex items-start gap-3 mb-4">
+                      <Avatar className="w-12 h-12 shrink-0">
+                        {trader.avatar && <AvatarImage src={trader.avatar} alt={trader.name} />}
+                        <AvatarFallback className="bg-primary/20 text-primary font-bold text-sm">{initials}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold truncate">{trader.name}</span>
+                          <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                        </div>
+                        <div className="text-xs text-muted-foreground line-clamp-1">{trader.description}</div>
+                      </div>
+                      {trader.riskLevel && (
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 capitalize ${riskColor(trader.riskLevel)}`}>
+                          {trader.riskLevel}
+                        </span>
+                      )}
                     </div>
-                    <div className="text-xs text-muted-foreground">{trader.tag}</div>
-                  </div>
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${riskColor(trader.risk)}`}>
-                    {trader.risk}
-                  </span>
-                </div>
 
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div className="p-3 rounded-xl bg-muted/50">
-                    <div className="text-xs text-muted-foreground mb-0.5">Total Return</div>
-                    <div className="font-bold text-green-500 text-lg">{trader.totalReturn}</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-muted/50">
-                    <div className="text-xs text-muted-foreground mb-0.5">This Month</div>
-                    <div className="font-bold text-green-500 text-lg">{trader.monthly}</div>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-3 mb-4">
+                      <div className="p-3 rounded-xl bg-muted/50">
+                        <div className="text-xs text-muted-foreground mb-0.5">Total Return</div>
+                        <div className={`font-bold text-lg ${totalReturn >= 0 ? "text-green-500" : "text-red-500"}`}>{returnPct}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-muted/50">
+                        <div className="text-xs text-muted-foreground mb-0.5">Win Rate</div>
+                        <div className="font-bold text-lg text-green-500">{winRatePct}</div>
+                      </div>
+                    </div>
 
-                <div className="flex items-center justify-between text-xs text-muted-foreground mb-4">
-                  <span className="flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5" /> {trader.subscribers} subscribers
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {trader.winRate} win rate
-                  </span>
-                </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground mb-4">
+                      <span className="flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5" /> {(trader.totalCopiers ?? 0).toLocaleString()} copiers
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {winRatePct} win rate
+                      </span>
+                    </div>
 
-                <Link href="/signup">
-                  <Button className="w-full h-9 font-semibold text-sm group-hover:opacity-100 opacity-90 transition-opacity">
-                    <Play className="w-3.5 h-3.5 mr-1" /> Copy Trader
-                  </Button>
-                </Link>
-              </div>
-            ))}
-          </div>
+                    <Link href="/signup">
+                      <Button className="w-full h-9 font-semibold text-sm group-hover:opacity-100 opacity-90 transition-opacity">
+                        <Play className="w-3.5 h-3.5 mr-1" /> Copy Trader
+                      </Button>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 

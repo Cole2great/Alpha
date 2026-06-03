@@ -794,7 +794,7 @@ export async function registerRoutes(
 
   // ─── COPY TRADING ROUTES ───────────────────────────────────────
 
-  app.get("/api/copy-trading/traders", authMiddleware, async (_req: Request, res: Response) => {
+  app.get("/api/copy-trading/traders", async (_req: Request, res: Response) => {
     try {
       const traders = await storage.getCopyTraders();
       res.json(traders);
