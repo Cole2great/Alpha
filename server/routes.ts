@@ -43,6 +43,7 @@ const upload = multer({
 });
 
 const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
+  // Forex pairs — all available on free tier
   EURUSD: "EUR/USD",
   GBPUSD: "GBP/USD",
   USDJPY: "USD/JPY",
@@ -58,6 +59,7 @@ const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
   EURCHF: "EUR/CHF",
   GBPAUD: "GBP/AUD",
   CADJPY: "CAD/JPY",
+  // Crypto — available on free tier
   BTCUSD: "BTC/USD",
   ETHUSD: "ETH/USD",
   SOLUSD: "SOL/USD",
@@ -66,44 +68,77 @@ const TWELVE_DATA_SYMBOL_MAP: Record<string, string> = {
   ADAUSD: "ADA/USD",
   DOTUSD: "DOT/USD",
   BNBUSD: "BNB/USD",
+  // Commodities — XAU/XAG available on free tier; USOIL uses CL futures
   XAUUSD: "XAU/USD",
   XAGUSD: "XAG/USD",
-  USOIL: "WTI/USD",
-  US30: "DJI",
-  SPX500: "SPX",
-  NAS100: "IXIC",
-  UK100: "FTSE",
-  GER40: "GDAXI",
+  USOIL: "CL",
+  // Stocks — available on free tier by ticker
+  NVDA: "NVDA",
+  TSLA: "TSLA",
+  AAPL: "AAPL",
+  GOOGL: "GOOGL",
+  MSFT: "MSFT",
+  AMZN: "AMZN",
+  META: "META",
+  // NOTE: Indices (US30, SPX500, NAS100, UK100, GER40) are NOT available on the
+  // Twelve Data free tier. They are handled by SIMULATED_ONLY_SYMBOLS below.
 };
 
 const priceCache: Map<string, { price: number; timestamp: number }> = new Map();
-const CACHE_TTL_MS = 5000;
+// API symbols: cache 60s so we stay well within the 8 credits/min free-tier limit.
+// Simulated symbols: cache 5s so prices appear to "move" on the UI.
+const CACHE_TTL_API_MS  = 60_000;
+const CACHE_TTL_SIM_MS  =  5_000;
 
-// Realistic base prices used as fallback when TwelveData API is unavailable
+// Indices are NOT available on the Twelve Data free tier — simulate them.
+const SIMULATED_ONLY_SYMBOLS = new Set([
+  "US30", "SPX500", "NAS100", "UK100", "GER40",
+]);
+
+// Realistic current base prices used for simulation fallback.
+// Forex/crypto/stock values sourced from live API tests; indices are estimates.
 const BASE_PRICES: Record<string, number> = {
-  // Forex
-  EURUSD: 1.0850, GBPUSD: 1.2700, USDJPY: 149.50, AUDUSD: 0.6500,
-  USDCAD: 1.3600, NZDUSD: 0.6000, USDCHF: 0.8900, EURGBP: 0.8550,
-  EURJPY: 162.20, GBPJPY: 189.80, AUDJPY: 97.20, EURAUD: 1.6700,
-  EURCHF: 0.9650, GBPAUD: 1.9550, CADJPY: 109.80,
+  // Forex (live as of June 2025)
+  EURUSD: 1.1605, GBPUSD: 1.3423, USDJPY: 159.97, AUDUSD: 0.6450,
+  USDCAD: 1.3850, NZDUSD: 0.5950, USDCHF: 0.8950, EURGBP: 0.8650,
+  EURJPY: 185.60, GBPJPY: 214.80, AUDJPY: 103.20, EURAUD: 1.7980,
+  EURCHF: 1.0380, GBPAUD: 2.0810, CADJPY: 115.60,
   // Crypto
-  BTCUSD: 67000, ETHUSD: 3500, SOLUSD: 150, XRPUSD: 0.52,
-  DOGEUSD: 0.15, ADAUSD: 0.45, DOTUSD: 7.50, BNBUSD: 580,
+  BTCUSD: 64580, ETHUSD: 2480, SOLUSD: 195, XRPUSD: 2.55,
+  DOGEUSD: 0.185, ADAUSD: 0.75, DOTUSD: 6.50, BNBUSD: 640,
   // Commodities
-  XAUUSD: 2330, XAGUSD: 27.50, USOIL: 78.50,
-  // Indices
-  US30: 38500, SPX500: 5250, NAS100: 18400, UK100: 7800, GER40: 18200,
+  XAUUSD: 4470, XAGUSD: 32.50, USOIL: 84.86,
+  // Indices (simulated only — free tier unavailable)
+  US30: 44500, SPX500: 5900, NAS100: 21200, UK100: 8650, GER40: 23500,
   // Stocks
-  NVDA: 875, TSLA: 175, AAPL: 190, GOOGL: 170, MSFT: 415, AMZN: 185, META: 500,
+  NVDA: 214, TSLA: 423, AAPL: 210, GOOGL: 175, MSFT: 430, AMZN: 205, META: 550,
 };
 
 function toTwelveDataSymbol(symbol: string): string {
   return TWELVE_DATA_SYMBOL_MAP[symbol] || symbol;
 }
 
+function simulatedPrice(symbol: string): number {
+  const base = BASE_PRICES[symbol] ?? 100;
+  return base * (1 + (Math.random() - 0.5) * 0.001); // ±0.05% random walk
+}
+
 async function fetchPrice(symbol: string): Promise<number> {
+  // Indices are not on the free tier — always simulate them.
+  if (SIMULATED_ONLY_SYMBOLS.has(symbol)) {
+    const cached = priceCache.get(symbol);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL_SIM_MS) {
+      return cached.price;
+    }
+    const price = simulatedPrice(symbol);
+    priceCache.set(symbol, { price, timestamp: Date.now() });
+    return price;
+  }
+
+  // For real API symbols use a 60-second cache to stay within the
+  // 8 credits/minute free-tier rate limit.
   const cached = priceCache.get(symbol);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_API_MS) {
     return cached.price;
   }
 
@@ -113,9 +148,10 @@ async function fetchPrice(symbol: string): Promise<number> {
 
     const tdSymbol = toTwelveDataSymbol(symbol);
     const res = await fetch(
-      `https://api.twelvedata.com/price?symbol=${encodeURIComponent(tdSymbol)}&apikey=${apiKey}`
+      `https://api.twelvedata.com/price?symbol=${encodeURIComponent(tdSymbol)}&apikey=${apiKey}`,
+      { signal: AbortSignal.timeout(8000) }
     );
-    const data = await res.json();
+    const data = await res.json() as { price?: string; message?: string; code?: number; status?: string };
 
     if (data.price) {
       const price = parseFloat(data.price);
@@ -124,16 +160,16 @@ async function fetchPrice(symbol: string): Promise<number> {
     }
 
     if (data.code || data.status === "error") {
-      console.warn(`[TwelveData] Error for ${symbol} (${tdSymbol}): ${data.message}`);
+      console.warn(`[TwelveData] API error for ${symbol} (${tdSymbol}): ${data.message}`);
     }
-    throw new Error(data.message || "No price in response");
+    throw new Error(data.message || "No price returned");
   } catch (err: any) {
-    console.warn(`[TwelveData] Fallback to simulated price for ${symbol}: ${err.message}`);
-    // Use realistic base prices — NOT contractSize as a price
-    const base = BASE_PRICES[symbol] ?? 100;
-    const simulatedPrice = base * (1 + (Math.random() - 0.5) * 0.002);
-    priceCache.set(symbol, { price: simulatedPrice, timestamp: Date.now() });
-    return simulatedPrice;
+    // On any failure fall back to a short-lived simulated price so the UI
+    // still shows a plausible, slowly-moving value.
+    console.warn(`[TwelveData] Fallback for ${symbol}: ${err.message}`);
+    const price = simulatedPrice(symbol);
+    priceCache.set(symbol, { price, timestamp: Date.now() - (CACHE_TTL_API_MS - CACHE_TTL_SIM_MS) });
+    return price;
   }
 }
 
