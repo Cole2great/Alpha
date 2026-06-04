@@ -1596,7 +1596,7 @@ export async function registerRoutes(
   });
 
   let symbolIndex = 0;
-  const priceInterval = setInterval(async () => {
+  const priceInterval = setInterval(async () => { // runs every 30s
     try {
       const allSymbols = new Set<string>();
       wss.clients.forEach((client) => {
@@ -1645,7 +1645,7 @@ export async function registerRoutes(
         }
       }
     } catch {}
-  }, 5000);
+  }, 30000);
 
   httpServer.on("close", () => {
     clearInterval(priceInterval);

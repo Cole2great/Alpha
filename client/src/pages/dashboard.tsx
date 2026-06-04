@@ -45,8 +45,8 @@ export default function Dashboard() {
   });
 
   const { data: openPositions = [], isLoading: positionsLoading } = useQuery<any[]>({
-    queryKey: ["/api/trading/positions"],
-    refetchInterval: 5000,
+    queryKey: ["/api/trading/positions?status=open"],
+    refetchInterval: 30000,
   });
 
   useEffect(() => {
@@ -156,14 +156,7 @@ export default function Dashboard() {
                       <div className="text-2xl font-display font-bold tracking-tight text-white" data-testid="total-portfolio-value">
                         ${totalPortfolio.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
-                      {mappedPositions.length > 0 ? (
-                        <div className={`text-xs mt-2 font-medium flex items-center gap-1 ${totalOpenPnl >= 0 ? "text-green-300" : "text-red-300"}`} data-testid="total-open-pnl">
-                          {totalOpenPnl >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                          {totalOpenPnl >= 0 ? "+" : ""}{totalOpenPnl.toFixed(2)} unrealised
-                        </div>
-                      ) : (
-                        <div className="text-xs mt-2 text-white/60 font-medium italic">All Accounts</div>
-                      )}
+                      <div className="text-xs mt-2 text-white/60 font-medium italic">All Accounts</div>
                     </CardContent>
                   </Card>
                 </motion.div>

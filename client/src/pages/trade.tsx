@@ -29,7 +29,7 @@ export default function Trade() {
   const { data: instrument } = useQuery<any>({ queryKey: ["/api/instruments/" + currentSymbol] });
   const { data: priceData } = useQuery<any>({ queryKey: ["/api/prices/" + currentSymbol], refetchInterval: 5000 });
   const { data: balances = [] } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
-  const { data: positions = [] } = useQuery<any[]>({ queryKey: ["/api/trading/positions?status=open"] });
+  const { data: positions = [] } = useQuery<any[]>({ queryKey: ["/api/trading/positions?status=open"], refetchInterval: 30000 });
 
   const price = priceData?.price ? parseFloat(priceData.price) : 0;
   const instrumentType = instrument?.type ?? "forex";
@@ -88,6 +88,26 @@ export default function Trade() {
     },
     onError: (err: any) => {
       toast({ variant: "destructive", title: "Close Failed", description: err.message });
+    },
+  });
+
+  const closeAllMutation = useMutation({
+    mutationFn: async () => {
+      const openPositions = (positions as any[]);
+      if (openPositions.length === 0) throw new Error("No open positions");
+      // Close each position sequentially
+      for (const pos of openPositions) {
+        await apiRequest("POST", `/api/trading/close/${pos.id}`);
+      }
+    },
+    onSuccess: () => {
+      toast({ title: "All Positions Closed", description: "All open trades have been closed." });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/positions?status=open"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trading/history"] });
+    },
+    onError: (err: any) => {
+      toast({ variant: "destructive", title: "Close All Failed", description: err.message });
     },
   });
 
@@ -327,8 +347,23 @@ export default function Trade() {
                </div>
             </TabsContent>
             
-            <TabsContent value="positions" className="flex-1 p-4">
-               <PositionsList />
+            <TabsContent value="positions" className="flex-1 flex flex-col p-4 gap-4">
+               <div className="flex-1 overflow-y-auto">
+                 <PositionsList />
+               </div>
+               {(positions as any[]).length > 0 && (
+                 <Button
+                   variant="destructive"
+                   className="w-full shrink-0"
+                   onClick={() => closeAllMutation.mutate()}
+                   disabled={closeAllMutation.isPending}
+                   data-testid="button-close-all-desktop"
+                 >
+                   {closeAllMutation.isPending
+                     ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Closing All...</>
+                     : `Close All Positions (${(positions as any[]).length})`}
+                 </Button>
+               )}
             </TabsContent>
           </Tabs>
         </div>
@@ -367,7 +402,14 @@ export default function Trade() {
               <PositionsList />
             </div>
             <DrawerFooter>
-              <Button variant="outline">Close All</Button>
+              <Button
+                variant="destructive"
+                onClick={() => closeAllMutation.mutate()}
+                disabled={closeAllMutation.isPending || (positions as any[]).length === 0}
+                data-testid="button-close-all"
+              >
+                {closeAllMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Closing All...</> : `Close All (${(positions as any[]).length})`}
+              </Button>
             </DrawerFooter>
           </DrawerContent>
         </Drawer>
