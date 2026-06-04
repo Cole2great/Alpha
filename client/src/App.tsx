@@ -24,6 +24,7 @@ import Account from "@/pages/account";
 import Settings from "@/pages/settings";
 import KYC from "@/pages/kyc";
 import Referral from "@/pages/referral";
+import BillingPage from "@/pages/billing";
 
 import LandingPage from "@/pages/public/landing";
 import AboutPage from "@/pages/public/about";
@@ -74,6 +75,7 @@ function Router() {
       <Route path="/platform/settings">{() => <WithAppShell><Settings /></WithAppShell>}</Route>
       <Route path="/platform/kyc">{() => <WithAppShell><KYC /></WithAppShell>}</Route>
       <Route path="/platform/referral">{() => <WithAppShell><Referral /></WithAppShell>}</Route>
+      <Route path="/platform/billing/:id">{() => <WithAppShell><BillingPage /></WithAppShell>}</Route>
 
       <Route path="/about">{() => <WithPublicLayout><AboutPage /></WithPublicLayout>}</Route>
       <Route path="/markets">{() => <WithPublicLayout><PublicMarketsPage /></WithPublicLayout>}</Route>

@@ -11,6 +11,7 @@ import {
   copySubscriptions, type CopySubscription, type InsertCopySubscription,
   aiBots, type AiBot, type InsertAiBot,
   botSubscriptions, type BotSubscription, type InsertBotSubscription,
+  billings, type Billing, type InsertBilling,
   notifications, type Notification, type InsertNotification,
   supportTickets, type SupportTicket, type InsertSupportTicket,
   supportMessages, type SupportMessage, type InsertSupportMessage,
@@ -75,6 +76,12 @@ export interface IStorage {
   getActiveSubscriptionsForBot(botId: number): Promise<BotSubscription[]>;
   createBotSubscription(data: InsertBotSubscription): Promise<BotSubscription>;
   updateBotSubscription(id: number, data: Partial<BotSubscription>): Promise<BotSubscription | undefined>;
+
+  getBilling(id: number): Promise<Billing | undefined>;
+  getUserBillings(userId: string): Promise<Billing[]>;
+  getAllBillings(): Promise<Billing[]>;
+  createBilling(data: InsertBilling): Promise<Billing>;
+  updateBilling(id: number, data: Partial<Billing>): Promise<Billing | undefined>;
 
   getNotifications(userId: string): Promise<Notification[]>;
   createNotification(data: InsertNotification): Promise<Notification>;
@@ -332,6 +339,29 @@ export class DatabaseStorage implements IStorage {
   async updateBotSubscription(id: number, data: Partial<BotSubscription>): Promise<BotSubscription | undefined> {
     const [sub] = await db.update(botSubscriptions).set(data).where(eq(botSubscriptions.id, id)).returning();
     return sub;
+  }
+
+  async getBilling(id: number): Promise<Billing | undefined> {
+    const [billing] = await db.select().from(billings).where(eq(billings.id, id));
+    return billing;
+  }
+
+  async getUserBillings(userId: string): Promise<Billing[]> {
+    return await db.select().from(billings).where(eq(billings.userId, userId)).orderBy(desc(billings.createdAt));
+  }
+
+  async getAllBillings(): Promise<Billing[]> {
+    return await db.select().from(billings).orderBy(desc(billings.createdAt));
+  }
+
+  async createBilling(data: InsertBilling): Promise<Billing> {
+    const [billing] = await db.insert(billings).values(data).returning();
+    return billing;
+  }
+
+  async updateBilling(id: number, data: Partial<Billing>): Promise<Billing | undefined> {
+    const [billing] = await db.update(billings).set(data).where(eq(billings.id, id)).returning();
+    return billing;
   }
 
   async getNotifications(userId: string): Promise<Notification[]> {

@@ -197,6 +197,25 @@ export const insertBotSubscriptionSchema = createInsertSchema(botSubscriptions).
 export type InsertBotSubscription = z.infer<typeof insertBotSubscriptionSchema>;
 export type BotSubscription = typeof botSubscriptions.$inferSelect;
 
+export const billings = pgTable("billings", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  amount: numeric("amount", { precision: 20, scale: 2 }).notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  paidAt: timestamp("paid_at"),
+});
+
+export const insertBillingSchema = createInsertSchema(billings).omit({
+  id: true,
+  createdAt: true,
+  paidAt: true,
+});
+export type InsertBilling = z.infer<typeof insertBillingSchema>;
+export type Billing = typeof billings.$inferSelect;
+
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id),
@@ -204,6 +223,7 @@ export const notifications = pgTable("notifications", {
   message: text("message").notNull(),
   type: text("type").notNull().default("info"),
   isRead: boolean("is_read").notNull().default(false),
+  relatedId: integer("related_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

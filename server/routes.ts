@@ -471,6 +471,103 @@ export async function registerRoutes(
     }
   });
 
+  // ─── BILLING ROUTES (USER) ─────────────────────────────────────
+  app.get("/api/user/billing/:id", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const billing = await storage.getBilling(parseInt(req.params.id));
+      if (!billing || billing.userId !== req.user.id) {
+        return res.status(404).json({ message: "Billing not found" });
+      }
+      res.json(billing);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.get("/api/user/billings", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const list = await storage.getUserBillings(req.user.id);
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/user/billing/:id/pay", authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const billing = await storage.getBilling(parseInt(req.params.id));
+      if (!billing || billing.userId !== req.user.id) {
+        return res.status(404).json({ message: "Billing not found" });
+      }
+      if (billing.status === "paid") {
+        return res.status(400).json({ message: "Billing already paid" });
+      }
+      const updated = await storage.updateBilling(billing.id, {
+        status: "paid",
+        paidAt: new Date(),
+      });
+      await storage.createNotification({
+        userId: req.user.id,
+        title: "Payment Received",
+        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been received and is under review.`,
+        type: "success",
+      });
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  // ─── BILLING ROUTES (ADMIN) ───────────────────────────────────
+  app.get("/api/admin/billing", adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const list = await storage.getAllBillings();
+      const users = await storage.getAllUsers();
+      const userMap: Record<string, any> = {};
+      users.forEach((u) => { userMap[u.id] = u; });
+      const enriched = list.map((b) => ({ ...b, user: userMap[b.userId] }));
+      res.json(enriched);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/billing", adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        userId: z.string().min(1),
+        title: z.string().min(1),
+        description: z.string().optional(),
+        amount: z.string().refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) > 0, "Amount must be positive"),
+      });
+      const body = schema.parse(req.body);
+      const user = await storage.getUser(body.userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      const billing = await storage.createBilling({
+        userId: body.userId,
+        title: body.title,
+        description: body.description || null,
+        amount: parseFloat(body.amount).toFixed(2),
+        status: "pending",
+      });
+
+      await storage.createNotification({
+        userId: body.userId,
+        title: `Billing: ${body.title}`,
+        message: body.description
+          ? `${body.description}\n\nAmount due: $${parseFloat(body.amount).toFixed(2)}`
+          : `You have a new billing of $${parseFloat(body.amount).toFixed(2)}.`,
+        type: "billing",
+        relatedId: billing.id,
+      });
+
+      res.json(billing);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Invalid request" });
+    }
+  });
+
   app.post("/api/user/kyc", authMiddleware, async (req: Request, res: Response) => {
     try {
       const { documentUrl, employmentStatus, monthlyIncome } = req.body;

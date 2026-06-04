@@ -18,11 +18,13 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Users, DollarSign, TrendingUp, Bot, Shield, Activity,
   CheckCircle2, XCircle, Clock, Send, MessageSquare, Plus,
   BarChart3, Settings, Eye, Ban, Loader2, ExternalLink,
   Wallet as WalletIcon, Upload, QrCode, Trash2, Image as ImageIcon,
+  Receipt, CreditCard,
 } from "lucide-react";
 
 function StatCard({ title, value, icon: Icon, color }: { title: string; value: string | number; icon: any; color: string }) {
@@ -1654,6 +1656,191 @@ function WalletsTab() {
   );
 }
 
+function BillingTab() {
+  const { data: users = [] } = useQuery<any[]>({ queryKey: ["/api/admin/users"] });
+  const { data: billings = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/admin/billing"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const sendBillingMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("POST", "/api/admin/billing", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/billing"] });
+      toast({ title: "Billing sent", description: "Invoice sent to user's notifications." });
+      setSelectedUserId(""); setTitle(""); setDescription(""); setAmount("");
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const handleSend = () => {
+    if (!selectedUserId) return toast({ title: "Select a user", variant: "destructive" });
+    if (!title.trim()) return toast({ title: "Enter a billing title", variant: "destructive" });
+    if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
+      return toast({ title: "Enter a valid amount", variant: "destructive" });
+    }
+    sendBillingMutation.mutate({ userId: selectedUserId, title: title.trim(), description: description.trim() || undefined, amount });
+  };
+
+  const nonAdminUsers = (users as any[]).filter((u) => u.role !== "admin");
+
+  return (
+    <div className="space-y-6">
+      {/* Create Billing */}
+      <Card className="border-border/50 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Receipt className="w-5 h-5 text-primary" /> Send Billing to User
+          </CardTitle>
+          <CardDescription>Create and send a custom invoice to any user. It will appear in their notifications with a payment button.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Select User</label>
+            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+              <SelectTrigger data-testid="select-billing-user">
+                <SelectValue placeholder="Choose a user..." />
+              </SelectTrigger>
+              <SelectContent>
+                {nonAdminUsers.map((u: any) => (
+                  <SelectItem key={u.id} value={u.id} data-testid={`option-user-${u.id}`}>
+                    {u.firstName} {u.lastName} — {u.email}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Billing Title</label>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Tax Invoice, Platform Fee..."
+                data-testid="input-billing-title"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Amount (USD)</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">$</span>
+                <Input
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0.00"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  className="pl-7 font-mono"
+                  data-testid="input-billing-amount"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Description / Notes (optional)</label>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe the reason for this billing, any relevant details..."
+              className="min-h-[80px] resize-none"
+              data-testid="input-billing-description"
+            />
+          </div>
+
+          <Button
+            onClick={handleSend}
+            disabled={sendBillingMutation.isPending}
+            className="w-full sm:w-auto"
+            data-testid="btn-send-billing"
+          >
+            {sendBillingMutation.isPending ? (
+              <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Sending...</>
+            ) : (
+              <><Send className="w-4 h-4 mr-2" /> Send Billing</>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Billing History */}
+      <Card className="border-border/50 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-lg">Billing History ({(billings as any[]).length})</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : (billings as any[]).length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Receipt className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No billings sent yet.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Sent</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(billings as any[]).map((b: any) => (
+                    <TableRow key={b.id} data-testid={`row-billing-${b.id}`}>
+                      <TableCell className="font-medium text-sm">
+                        {b.user ? `${b.user.firstName} ${b.user.lastName}` : b.userId}
+                        {b.user && <div className="text-xs text-muted-foreground">{b.user.email}</div>}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium text-sm">{b.title}</div>
+                        {b.description && (
+                          <div className="text-xs text-muted-foreground line-clamp-1">{b.description}</div>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-mono font-bold text-sm">
+                        ${parseFloat(b.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={b.status === "paid"
+                            ? "border-success/30 text-success bg-success/10 text-[10px] uppercase"
+                            : "border-warning/30 text-warning bg-warning/10 text-[10px] uppercase"
+                          }
+                        >
+                          {b.status === "paid" ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <Clock className="w-3 h-3 mr-1" />}
+                          {b.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {new Date(b.createdAt).toLocaleDateString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function AdminPanel() {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -1749,6 +1936,9 @@ export default function AdminPanel() {
             <TabsTrigger value="wallets" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-wallets">
               <WalletIcon className="w-4 h-4" /> Wallets
             </TabsTrigger>
+            <TabsTrigger value="billing" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-billing">
+              <Receipt className="w-4 h-4" /> Billing
+            </TabsTrigger>
             <TabsTrigger value="support" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-support">
               <MessageSquare className="w-4 h-4" /> Support
               {openTicketCount > 0 && <Badge variant="destructive" className="text-[10px] ml-1 h-4 px-1">{openTicketCount}</Badge>}
@@ -1762,6 +1952,7 @@ export default function AdminPanel() {
           <TabsContent value="ai-bots"><AiBotsTab /></TabsContent>
           <TabsContent value="instruments"><InstrumentsTab /></TabsContent>
           <TabsContent value="wallets"><WalletsTab /></TabsContent>
+          <TabsContent value="billing"><BillingTab /></TabsContent>
           <TabsContent value="support"><SupportTab /></TabsContent>
         </Tabs>
       </div>
