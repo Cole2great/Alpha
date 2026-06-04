@@ -46,7 +46,7 @@ export default function Dashboard() {
 
   const { data: openPositions = [], isLoading: positionsLoading } = useQuery<any[]>({
     queryKey: ["/api/trading/positions?status=open"],
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
 
   useEffect(() => {

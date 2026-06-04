@@ -1645,7 +1645,7 @@ export async function registerRoutes(
         }
       }
     } catch {}
-  }, 30000);
+  }, 5000);
 
   httpServer.on("close", () => {
     clearInterval(priceInterval);

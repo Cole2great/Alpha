@@ -29,7 +29,7 @@ export default function Trade() {
   const { data: instrument } = useQuery<any>({ queryKey: ["/api/instruments/" + currentSymbol] });
   const { data: priceData } = useQuery<any>({ queryKey: ["/api/prices/" + currentSymbol], refetchInterval: 5000 });
   const { data: balances = [] } = useQuery<any[]>({ queryKey: ["/api/user/balances"] });
-  const { data: positions = [] } = useQuery<any[]>({ queryKey: ["/api/trading/positions?status=open"], refetchInterval: 30000 });
+  const { data: positions = [] } = useQuery<any[]>({ queryKey: ["/api/trading/positions?status=open"], refetchInterval: 5000 });
 
   const price = priceData?.price ? parseFloat(priceData.price) : 0;
   const instrumentType = instrument?.type ?? "forex";
