@@ -8,6 +8,7 @@ import {
   generateAccessToken,
   generateRefreshToken,
   verifyRefreshToken,
+  verifyAccessToken,
 } from "./auth";
 import bcrypt from "bcryptjs";
 import Decimal from "decimal.js";
@@ -202,6 +203,33 @@ function calculatePnl(
   }
 
   return rawPnl;
+}
+
+// ─── WS HELPERS (module-level, set after wss is created) ──────────────────────
+let _wss: WebSocketServer | null = null;
+
+function sendToUserId(userId: string, data: object) {
+  if (!_wss) return;
+  _wss.clients.forEach((client) => {
+    if ((client as any).userId === userId && client.readyState === 1)
+      client.send(JSON.stringify(data));
+  });
+}
+
+function sendToAdmins(data: object) {
+  if (!_wss) return;
+  _wss.clients.forEach((client) => {
+    if ((client as any).isAdmin && client.readyState === 1)
+      client.send(JSON.stringify(data));
+  });
+}
+
+async function pushNotifToUser(userId: string, notifData: Parameters<typeof storage.createNotification>[0]) {
+  const notif = await storage.createNotification(notifData);
+  const all = await storage.getNotifications(userId);
+  const unread = all.filter((n) => !n.isRead).length;
+  sendToUserId(userId, { type: "notification", notification: notif, unread });
+  return notif;
 }
 
 export async function registerRoutes(
@@ -512,7 +540,7 @@ export async function registerRoutes(
         status: "under_review",
         description: (billing.description || "") + paymentNote,
       });
-      await storage.createNotification({
+      await pushNotifToUser(req.user.id, {
         userId: req.user.id,
         title: "Payment Processing",
         message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" is being processed. You will be notified once it is confirmed.`,
@@ -549,7 +577,7 @@ export async function registerRoutes(
         status: "paid",
         paidAt: new Date(),
       });
-      await storage.createNotification({
+      await pushNotifToUser(billing.userId, {
         userId: billing.userId,
         title: "Payment Successful",
         message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been confirmed. Thank you!`,
@@ -570,7 +598,7 @@ export async function registerRoutes(
       }
       const { reason } = req.body;
       const updated = await storage.updateBilling(billing.id, { status: "pending" });
-      await storage.createNotification({
+      await pushNotifToUser(billing.userId, {
         userId: billing.userId,
         title: "Payment Not Confirmed",
         message: `Your payment for "${billing.title}" could not be confirmed.${reason ? ` ${reason}` : ""} Please resubmit your payment details.`,
@@ -603,7 +631,7 @@ export async function registerRoutes(
         status: "pending",
       });
 
-      await storage.createNotification({
+      await pushNotifToUser(body.userId, {
         userId: body.userId,
         title: `Billing: ${body.title}`,
         message: body.description
@@ -1338,6 +1366,9 @@ export async function registerRoutes(
         isAdmin: false,
       });
 
+      // Real-time: notify all admin connections
+      sendToAdmins({ type: "support_message_to_admin", ticketId: ticket.id, message: msg });
+
       res.status(201).json(msg);
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
@@ -1666,6 +1697,9 @@ export async function registerRoutes(
       }
 
       const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getSupportTicket(ticketId);
+      if (!ticket) return res.status(404).json({ message: "Ticket not found" });
+
       const msg = await storage.createSupportMessage({
         ticketId,
         userId: req.user.id,
@@ -1674,6 +1708,9 @@ export async function registerRoutes(
       });
 
       await storage.updateSupportTicket(ticketId, { status: "in_progress" });
+
+      // Real-time: push to the user who opened this ticket
+      sendToUserId(ticket.userId, { type: "support_message_to_user", ticketId, message: msg });
 
       res.status(201).json(msg);
     } catch (error: any) {
@@ -1764,16 +1801,65 @@ export async function registerRoutes(
     }
   });
 
+  // ─── ADMIN NOTIFICATIONS ROUTES ────────────────────────────────
+
+  app.get("/api/admin/notifications", authMiddleware, adminMiddleware, async (_req: Request, res: Response) => {
+    try {
+      const notifs = await storage.getAllNotifications();
+      res.json(notifs);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/notifications", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        userId: z.string().min(1),
+        title: z.string().min(1),
+        message: z.string().min(1),
+        type: z.enum(["info", "success", "warning", "trade", "bot", "billing"]).default("info"),
+      });
+      const body = schema.parse(req.body);
+      const user = await storage.getUser(body.userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const notif = await pushNotifToUser(body.userId, {
+        userId: body.userId,
+        title: body.title,
+        message: body.message,
+        type: body.type,
+      });
+      res.status(201).json(notif);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Invalid request" });
+    }
+  });
+
   // ─── WEBSOCKET SETUP ───────────────────────────────────────────
 
   const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  _wss = wss;
 
   wss.on("connection", (ws) => {
-    ws.on("message", (data) => {
+    ws.on("message", async (data) => {
       try {
         const msg = JSON.parse(data.toString());
         if (msg.type === "subscribe") {
           (ws as any).subscriptions = msg.symbols || [];
+        } else if (msg.type === "auth") {
+          try {
+            const payload = verifyAccessToken(msg.token);
+            (ws as any).userId = payload.userId;
+            (ws as any).isAdmin = payload.isAdmin ?? false;
+            // Send current unread count on auth
+            const notifs = await storage.getNotifications(payload.userId);
+            const unread = notifs.filter((n) => !n.isRead).length;
+            if (ws.readyState === 1) {
+              ws.send(JSON.stringify({ type: "notification_count", unread }));
+            }
+          } catch {
+            // Invalid token — ignore auth
+          }
         }
       } catch {}
     });

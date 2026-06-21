@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -7,14 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { MessageSquare, Send, Phone, Mail, Globe, Plus, Loader2 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useWsEvent } from "@/hooks/use-websocket";
 
 export default function Support() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [messageInput, setMessageInput] = useState("");
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data: tickets = [], isLoading: ticketsLoading } = useQuery<any[]>({ queryKey: ["/api/support/tickets"] });
 
@@ -24,6 +26,26 @@ export default function Support() {
     queryKey: ["/api/support/tickets/" + activeTicket + "/messages"],
     enabled: !!activeTicket,
   });
+
+  const activeTicketRef = useRef(activeTicket);
+  activeTicketRef.current = activeTicket;
+
+  // Real-time: append incoming admin replies
+  useWsEvent("support_message_to_user", (data) => {
+    if (data.ticketId === activeTicketRef.current) {
+      queryClient.setQueryData(
+        ["/api/support/tickets/" + activeTicketRef.current + "/messages"],
+        (old: any[]) => (old ? [...old, data.message] : [data.message])
+      );
+    }
+    // Refresh ticket list to update last activity
+    queryClient.invalidateQueries({ queryKey: ["/api/support/tickets"] });
+  });
+
+  // Scroll to bottom when messages update
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const createTicketMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/support/tickets"),
@@ -115,18 +137,24 @@ export default function Support() {
                 Hello! How can we help you today?
               </div>
             ) : (
-              messages.map((msg: any) => (
-                <div
-                  key={msg.id}
-                  className={msg.senderType === "user" 
-                    ? "bg-primary p-3 rounded-2xl rounded-tr-none max-w-[80%] ml-auto text-sm text-primary-foreground"
-                    : "bg-muted/50 p-3 rounded-2xl rounded-tl-none max-w-[80%] text-sm text-foreground"
-                  }
-                  data-testid={`message-${msg.id}`}
-                >
-                  {msg.message}
-                </div>
-              ))
+              <>
+                {(messages as any[]).map((msg: any) => (
+                  <div
+                    key={msg.id}
+                    className={msg.isAdmin === false
+                      ? "bg-primary p-3 rounded-2xl rounded-tr-none max-w-[80%] ml-auto text-sm text-primary-foreground"
+                      : "bg-muted/50 p-3 rounded-2xl rounded-tl-none max-w-[80%] text-sm text-foreground"
+                    }
+                    data-testid={`message-${msg.id}`}
+                  >
+                    {msg.message}
+                    <p className="text-[10px] opacity-50 mt-1">
+                      {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </>
             )}
           </CardContent>
           <div className="p-4 border-t border-border/50 flex gap-2">
@@ -135,7 +163,7 @@ export default function Support() {
               className="bg-background"
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSend()}
+              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
               data-testid="input-support-message"
             />
             <Button 

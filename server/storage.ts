@@ -84,6 +84,7 @@ export interface IStorage {
   updateBilling(id: number, data: Partial<Billing>): Promise<Billing | undefined>;
 
   getNotifications(userId: string): Promise<Notification[]>;
+  getAllNotifications(): Promise<Notification[]>;
   createNotification(data: InsertNotification): Promise<Notification>;
   markNotificationRead(id: number): Promise<void>;
   markAllNotificationsRead(userId: string): Promise<void>;
@@ -366,6 +367,10 @@ export class DatabaseStorage implements IStorage {
 
   async getNotifications(userId: string): Promise<Notification[]> {
     return await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
+  }
+
+  async getAllNotifications(): Promise<Notification[]> {
+    return await db.select().from(notifications).orderBy(desc(notifications.createdAt)).limit(300);
   }
 
   async createNotification(data: InsertNotification): Promise<Notification> {

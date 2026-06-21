@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer, DrawerContent, DrawerHeader, DrawerTitle,
+} from "@/components/ui/drawer";
 import {
   Bell, CheckCircle2, Receipt, Info, AlertTriangle,
   TrendingUp, Bot, ArrowRight, X,
 } from "lucide-react";
+import { useWsEvent } from "@/hooks/use-websocket";
 
 const TYPE_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   billing:  { icon: Receipt,       color: "text-warning",     bg: "bg-warning/10" },
@@ -65,7 +66,16 @@ export default function Notifications() {
     if (!n.isRead) markReadMutation.mutate(n.id);
   };
 
-  const unreadCount = notifications.filter((n: any) => !n.isRead).length;
+  // Real-time: prepend new notifications
+  useWsEvent("notification", (data) => {
+    if (data.notification) {
+      queryClient.setQueryData(["/api/user/notifications"], (old: any[]) =>
+        old ? [data.notification, ...old.filter((n) => n.id !== data.notification.id)] : [data.notification]
+      );
+    }
+  });
+
+  const unreadCount = (notifications as any[]).filter((n: any) => !n.isRead).length;
 
   return (
     <div className="container p-4 md:p-6 space-y-6 max-w-2xl mx-auto">
@@ -80,7 +90,7 @@ export default function Notifications() {
             )}
           </div>
         </div>
-        {notifications.length > 0 && (
+        {(notifications as any[]).length > 0 && (
           <Button
             variant="outline"
             size="sm"
@@ -108,14 +118,14 @@ export default function Notifications() {
               </CardContent>
             </Card>
           ))
-        ) : notifications.length === 0 ? (
+        ) : (notifications as any[]).length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
             <Bell className="w-14 h-14 mx-auto mb-4 opacity-20" />
             <p className="text-lg font-medium">No notifications</p>
-            <p className="text-sm">You're all caught up!</p>
+            <p className="text-sm">You are all caught up!</p>
           </div>
         ) : (
-          notifications.map((n: any) => {
+          (notifications as any[]).map((n: any) => {
             const cfg = getConfig(n.type);
             const Icon = cfg.icon;
             const isBilling = n.type === "billing";
@@ -163,58 +173,65 @@ export default function Notifications() {
         )}
       </div>
 
-      {/* Detail Dialog */}
-      {selected && (
-        <Dialog open={!!selected} onOpenChange={(o) => { if (!o) setSelected(null); }}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                {(() => {
-                  const cfg = getConfig(selected.type);
-                  const Icon = cfg.icon;
-                  return (
-                    <>
-                      <div className={`p-1.5 rounded-lg ${cfg.bg}`}>
-                        <Icon className={`w-4 h-4 ${cfg.color}`} />
-                      </div>
-                      <span>{selected.title}</span>
-                    </>
-                  );
-                })()}
-              </DialogTitle>
-            </DialogHeader>
+      {/* Apple-style bottom sheet detail drawer */}
+      <Drawer open={!!selected} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <DrawerContent className="max-h-[85vh]">
+          <DrawerHeader className="pb-0">
+            {selected && (() => {
+              const cfg = getConfig(selected.type);
+              const Icon = cfg.icon;
+              return (
+                <div className="flex items-center gap-3">
+                  <div className={`p-2.5 rounded-2xl ${cfg.bg} shrink-0`}>
+                    <Icon className={`w-5 h-5 ${cfg.color}`} />
+                  </div>
+                  <div className="text-left">
+                    <DrawerTitle className="text-base font-bold leading-tight">{selected.title}</DrawerTitle>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {selected.createdAt ? formatDate(selected.createdAt) : ""}
+                      {selected.type && (
+                        <Badge variant="outline" className="text-[10px] uppercase ml-2">{selected.type}</Badge>
+                      )}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+          </DrawerHeader>
 
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{selected.createdAt ? formatDate(selected.createdAt) : ""}</span>
-                {selected.type && (
-                  <Badge variant="outline" className="text-[10px] uppercase">{selected.type}</Badge>
+          {selected && (
+            <div className="px-4 pb-8 pt-4 space-y-5">
+              <p className="text-sm leading-relaxed whitespace-pre-line text-foreground/90">
+                {selected.message}
+              </p>
+
+              <div className="space-y-2">
+                {selected.type === "billing" && selected.relatedId && (
+                  <Button
+                    className="w-full h-12 rounded-2xl font-semibold"
+                    onClick={() => {
+                      setSelected(null);
+                      setLocation(`/platform/billing/${selected.relatedId}`);
+                    }}
+                    data-testid="btn-make-payment"
+                  >
+                    <Receipt className="w-4 h-4 mr-2" />
+                    View Invoice & Pay
+                  </Button>
                 )}
-              </div>
-
-              <p className="text-sm leading-relaxed whitespace-pre-line">{selected.message}</p>
-
-              {selected.type === "billing" && selected.relatedId && (
                 <Button
-                  className="w-full"
-                  onClick={() => {
-                    setSelected(null);
-                    setLocation(`/platform/billing/${selected.relatedId}`);
-                  }}
-                  data-testid="btn-make-payment"
+                  variant="outline"
+                  className="w-full h-12 rounded-2xl font-semibold"
+                  onClick={() => setSelected(null)}
+                  data-testid="btn-close-notification"
                 >
-                  <Receipt className="w-4 h-4 mr-2" />
-                  Make Payment
+                  Done
                 </Button>
-              )}
-
-              <Button variant="outline" className="w-full" onClick={() => setSelected(null)}>
-                <X className="w-4 h-4 mr-2" /> Close
-              </Button>
+              </div>
             </div>
-          </DialogContent>
-        </Dialog>
-      )}
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

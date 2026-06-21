@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Bell, User, LogOut, Settings, Sun, Moon, MessageSquare, ShieldCheck, History, Share2, BarChart2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "next-themes";
+import { useQuery } from "@tanstack/react-query";
+import { useWsEvent } from "@/hooks/use-websocket";
 
 export function Header() {
   const [location] = useLocation();
@@ -23,7 +26,29 @@ export function Header() {
 
   const displayName = (user?.firstName || '') + ' ' + (user?.lastName || '');
   const initials = (user?.firstName?.[0] || '') + (user?.lastName?.[0] || '');
-  const hasUnread = false;
+
+  const { data: notifications = [] } = useQuery<any[]>({
+    queryKey: ["/api/user/notifications"],
+    enabled: !!user,
+    refetchInterval: 60000,
+  });
+
+  const initialUnread = (notifications as any[]).filter((n: any) => !n.isRead).length;
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    setUnreadCount(initialUnread);
+  }, [initialUnread]);
+
+  useWsEvent("notification", (data) => {
+    if (typeof data.unread === "number") setUnreadCount(data.unread);
+  });
+
+  useWsEvent("notification_count", (data) => {
+    if (typeof data.unread === "number") setUnreadCount(data.unread);
+  });
+
+  const hasUnread = unreadCount > 0;
 
   return (
     <header className="sticky top-0 z-40 w-full bg-background/80 backdrop-blur-md border-b border-border/50">
@@ -53,10 +78,12 @@ export function Header() {
           </Button>
           
           <Link href="/platform/notifications">
-            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground relative">
+            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground relative" data-testid="btn-notifications">
               <Bell className="h-5 w-5" />
               {hasUnread && (
-                <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-primary animate-pulse shadow-[0_0_10px_hsl(var(--primary))]" />
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-primary text-[10px] font-bold text-white flex items-center justify-center px-1 shadow-[0_0_10px_hsl(var(--primary)/0.6)] animate-pulse">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
               )}
             </Button>
           </Link>

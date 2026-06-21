@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -24,8 +24,9 @@ import {
   CheckCircle2, XCircle, Clock, Send, MessageSquare, Plus,
   BarChart3, Settings, Eye, Ban, Loader2, ExternalLink,
   Wallet as WalletIcon, Upload, QrCode, Trash2, Image as ImageIcon,
-  Receipt, CreditCard,
+  Receipt, CreditCard, Bell,
 } from "lucide-react";
+import { useWsEvent } from "@/hooks/use-websocket";
 
 function StatCard({ title, value, icon: Icon, color }: { title: string; value: string | number; icon: any; color: string }) {
   return (
@@ -1139,6 +1140,140 @@ function InstrumentsTab() {
   );
 }
 
+function NotificationsTab() {
+  const { data: users = [] } = useQuery({ queryKey: ["/api/admin/users"] });
+  const { data: notifications = [], isLoading } = useQuery({ queryKey: ["/api/admin/notifications"] });
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [form, setForm] = useState({ userId: "", title: "", message: "", type: "info" });
+
+  const sendNotif = useMutation({
+    mutationFn: async (data: typeof form) => {
+      const res = await apiRequest("POST", "/api/admin/notifications", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/notifications"] });
+      setForm({ userId: "", title: "", message: "", type: "info" });
+      toast({ title: "Notification sent!" });
+    },
+    onError: (err: any) => {
+      toast({ variant: "destructive", title: "Failed", description: err.message });
+    },
+  });
+
+  return (
+    <div className="grid md:grid-cols-[380px,1fr] gap-6">
+      <Card className="border-border/50 bg-card/50 self-start">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Bell className="w-5 h-5 text-primary" /> Send Notification
+          </CardTitle>
+          <CardDescription>Push a notification directly to a user in real-time.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1">
+            <label className="text-xs font-bold uppercase text-muted-foreground">User</label>
+            <Select value={form.userId} onValueChange={(v) => setForm(f => ({ ...f, userId: v }))}>
+              <SelectTrigger data-testid="select-notif-user"><SelectValue placeholder="Select user..." /></SelectTrigger>
+              <SelectContent>
+                {(users as any[]).filter((u: any) => u.role !== "admin").map((u: any) => (
+                  <SelectItem key={u.id} value={u.id}>{u.firstName} {u.lastName} ({u.email})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold uppercase text-muted-foreground">Type</label>
+            <Select value={form.type} onValueChange={(v) => setForm(f => ({ ...f, type: v }))}>
+              <SelectTrigger data-testid="select-notif-type"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {["info", "success", "warning", "billing", "trade", "bot"].map(t => (
+                  <SelectItem key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold uppercase text-muted-foreground">Title</label>
+            <Input
+              placeholder="Notification title"
+              value={form.title}
+              onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
+              data-testid="input-notif-title"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold uppercase text-muted-foreground">Message</label>
+            <Textarea
+              placeholder="Enter notification message..."
+              rows={4}
+              value={form.message}
+              onChange={(e) => setForm(f => ({ ...f, message: e.target.value }))}
+              data-testid="input-notif-message"
+            />
+          </div>
+          <Button
+            className="w-full"
+            onClick={() => sendNotif.mutate(form)}
+            disabled={sendNotif.isPending || !form.userId || !form.title || !form.message}
+            data-testid="button-send-notification"
+          >
+            {sendNotif.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+            Send Notification
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/50 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-lg">Recent Notifications ({(notifications as any[]).length})</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="flex justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : (notifications as any[]).length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">No notifications sent yet</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User ID</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Read</TableHead>
+                    <TableHead>Sent</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(notifications as any[]).map((n: any) => (
+                    <TableRow key={n.id} data-testid={`notif-row-${n.id}`}>
+                      <TableCell className="text-xs font-mono">{n.userId.slice(0, 8)}...</TableCell>
+                      <TableCell className="text-sm font-medium max-w-[180px] truncate">{n.title}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px] uppercase">{n.type}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        {n.isRead
+                          ? <CheckCircle2 className="w-4 h-4 text-success" />
+                          : <Clock className="w-4 h-4 text-muted-foreground" />}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(n.createdAt).toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function SupportTab() {
   const { data: tickets = [], isLoading } = useQuery({ queryKey: ["/api/admin/support/tickets"] });
   const queryClient = useQueryClient();
@@ -1149,6 +1284,21 @@ function SupportTab() {
   const { data: messages = [] } = useQuery({
     queryKey: ["/api/support/tickets/" + selectedTicket + "/messages"],
     enabled: !!selectedTicket,
+  });
+
+  const selectedTicketRef = useRef<number | null>(null);
+  selectedTicketRef.current = selectedTicket;
+
+  // Real-time: append incoming user messages
+  useWsEvent("support_message_to_admin", (data) => {
+    const key = "/api/support/tickets/" + data.ticketId + "/messages";
+    queryClient.setQueryData(key, (old: any[]) =>
+      old ? [...old, data.message] : [data.message]
+    );
+    queryClient.invalidateQueries({ queryKey: ["/api/admin/support/tickets"] });
+    if (selectedTicketRef.current !== data.ticketId) {
+      toast({ title: `New message on Ticket #${data.ticketId}` });
+    }
   });
 
   const sendReply = useMutation({
@@ -2049,6 +2199,9 @@ export default function AdminPanel() {
               <MessageSquare className="w-4 h-4" /> Support
               {openTicketCount > 0 && <Badge variant="destructive" className="text-[10px] ml-1 h-4 px-1">{openTicketCount}</Badge>}
             </TabsTrigger>
+            <TabsTrigger value="notifications" className="gap-2 data-[state=active]:bg-primary data-[state=active]:text-white" data-testid="tab-notifications">
+              <Bell className="w-4 h-4" /> Notifications
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="users"><UsersTab /></TabsContent>
@@ -2060,6 +2213,7 @@ export default function AdminPanel() {
           <TabsContent value="wallets"><WalletsTab /></TabsContent>
           <TabsContent value="billing"><BillingTab /></TabsContent>
           <TabsContent value="support"><SupportTab /></TabsContent>
+          <TabsContent value="notifications"><NotificationsTab /></TabsContent>
         </Tabs>
       </div>
     </div>
