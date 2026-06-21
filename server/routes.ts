@@ -519,7 +519,7 @@ export async function registerRoutes(
   });
 
   // ─── BILLING ROUTES (ADMIN) ───────────────────────────────────
-  app.get("/api/admin/billing", adminMiddleware, async (req: Request, res: Response) => {
+  app.get("/api/admin/billing", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
     try {
       const list = await storage.getAllBillings();
       const users = await storage.getAllUsers();
@@ -532,7 +532,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/admin/billing", adminMiddleware, async (req: Request, res: Response) => {
+  app.post("/api/admin/billing", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
     try {
       const schema = z.object({
         userId: z.string().min(1),
