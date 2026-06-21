@@ -133,9 +133,9 @@ export default function BillingPage() {
   const isUnderReview = billing.status === "under_review";
 
   const statusBadge = () => {
-    if (isPaid) return { label: "Paid", className: "bg-success/10 text-success border-success/30" };
-    if (isUnderReview) return { label: "Under Review", className: "bg-blue-500/10 text-blue-400 border-blue-500/30" };
-    return { label: "Pending Payment", className: "bg-warning/10 text-warning border-warning/30" };
+    if (isPaid) return { label: "Payment Successful", className: "bg-success/10 text-success border-success/30" };
+    if (isUnderReview) return { label: "Payment Processing", className: "bg-blue-500/10 text-blue-400 border-blue-500/30" };
+    return { label: "Payment Pending", className: "bg-warning/10 text-warning border-warning/30" };
   };
   const badge = statusBadge();
 
@@ -191,12 +191,12 @@ export default function BillingPage() {
           <CardContent className="p-6 flex items-center gap-4">
             <CheckCircle2 className="w-10 h-10 text-success shrink-0" />
             <div>
-              <h3 className="font-bold text-success">Payment Approved</h3>
+              <h3 className="font-bold text-success">Payment Successful</h3>
               <p className="text-sm text-muted-foreground">
-                Your payment has been verified and approved. Thank you!
+                Your payment has been confirmed. Thank you!
                 {billing.paidAt && (
                   <span className="ml-1">
-                    Approved on {new Date(billing.paidAt).toLocaleDateString()}.
+                    Completed on {new Date(billing.paidAt).toLocaleDateString()}.
                   </span>
                 )}
               </p>
@@ -210,9 +210,9 @@ export default function BillingPage() {
               <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
             </div>
             <div>
-              <h3 className="font-bold text-blue-400">Payment Under Review</h3>
+              <h3 className="font-bold text-blue-400">Payment Processing</h3>
               <p className="text-sm text-muted-foreground mt-1">
-                Your payment has been submitted and is awaiting admin verification. You will be notified once it is approved or rejected.
+                Your payment is being processed. You will be notified once it is confirmed.
               </p>
             </div>
           </CardContent>

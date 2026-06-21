@@ -505,7 +505,7 @@ export async function registerRoutes(
       if (billing.status === "under_review") {
         return res.status(400).json({ message: "Payment already submitted and is under review" });
       }
-      // Store payment details in description for admin reference
+      // Store payment details in description for internal reference
       const { method, cryptoSymbol, txHash, proofImageUrl } = req.body;
       const paymentNote = `\n\n[Payment Submitted]\nMethod: ${method || "unknown"}${cryptoSymbol ? `\nCrypto: ${cryptoSymbol}` : ""}${txHash ? `\nTx Hash: ${txHash}` : ""}${proofImageUrl ? `\nProof: ${proofImageUrl}` : ""}`;
       const updated = await storage.updateBilling(billing.id, {
@@ -514,8 +514,8 @@ export async function registerRoutes(
       });
       await storage.createNotification({
         userId: req.user.id,
-        title: "Payment Submitted",
-        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been submitted and is awaiting admin verification. You will be notified once it is approved.`,
+        title: "Payment Processing",
+        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" is being processed. You will be notified once it is confirmed.`,
         type: "info",
       });
       res.json(updated);
@@ -551,8 +551,8 @@ export async function registerRoutes(
       });
       await storage.createNotification({
         userId: billing.userId,
-        title: "Payment Approved ✓",
-        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been verified and approved. Thank you!`,
+        title: "Payment Successful",
+        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been confirmed. Thank you!`,
         type: "success",
       });
       res.json(updated);
@@ -572,8 +572,8 @@ export async function registerRoutes(
       const updated = await storage.updateBilling(billing.id, { status: "pending" });
       await storage.createNotification({
         userId: billing.userId,
-        title: "Payment Rejected",
-        message: `Your payment for "${billing.title}" was not verified.${reason ? ` Reason: ${reason}` : ""} Please resubmit with valid payment proof.`,
+        title: "Payment Not Confirmed",
+        message: `Your payment for "${billing.title}" could not be confirmed.${reason ? ` ${reason}` : ""} Please resubmit your payment details.`,
         type: "warning",
         relatedId: billing.id,
       });
