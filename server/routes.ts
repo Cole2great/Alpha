@@ -502,15 +502,21 @@ export async function registerRoutes(
       if (billing.status === "paid") {
         return res.status(400).json({ message: "Billing already paid" });
       }
+      if (billing.status === "under_review") {
+        return res.status(400).json({ message: "Payment already submitted and is under review" });
+      }
+      // Store payment details in description for admin reference
+      const { method, cryptoSymbol, txHash, proofImageUrl } = req.body;
+      const paymentNote = `\n\n[Payment Submitted]\nMethod: ${method || "unknown"}${cryptoSymbol ? `\nCrypto: ${cryptoSymbol}` : ""}${txHash ? `\nTx Hash: ${txHash}` : ""}${proofImageUrl ? `\nProof: ${proofImageUrl}` : ""}`;
       const updated = await storage.updateBilling(billing.id, {
-        status: "paid",
-        paidAt: new Date(),
+        status: "under_review",
+        description: (billing.description || "") + paymentNote,
       });
       await storage.createNotification({
         userId: req.user.id,
-        title: "Payment Received",
-        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been received and is under review.`,
-        type: "success",
+        title: "Payment Submitted",
+        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been submitted and is awaiting admin verification. You will be notified once it is approved.`,
+        type: "info",
       });
       res.json(updated);
     } catch (error: any) {
@@ -527,6 +533,51 @@ export async function registerRoutes(
       users.forEach((u) => { userMap[u.id] = u; });
       const enriched = list.map((b) => ({ ...b, user: userMap[b.userId] }));
       res.json(enriched);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/billing/:id/approve", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const billing = await storage.getBilling(parseInt(req.params.id));
+      if (!billing) return res.status(404).json({ message: "Billing not found" });
+      if (billing.status !== "under_review") {
+        return res.status(400).json({ message: "Billing is not under review" });
+      }
+      const updated = await storage.updateBilling(billing.id, {
+        status: "paid",
+        paidAt: new Date(),
+      });
+      await storage.createNotification({
+        userId: billing.userId,
+        title: "Payment Approved ✓",
+        message: `Your payment of $${parseFloat(billing.amount).toFixed(2)} for "${billing.title}" has been verified and approved. Thank you!`,
+        type: "success",
+      });
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/billing/:id/reject", authMiddleware, adminMiddleware, async (req: Request, res: Response) => {
+    try {
+      const billing = await storage.getBilling(parseInt(req.params.id));
+      if (!billing) return res.status(404).json({ message: "Billing not found" });
+      if (billing.status !== "under_review") {
+        return res.status(400).json({ message: "Billing is not under review" });
+      }
+      const { reason } = req.body;
+      const updated = await storage.updateBilling(billing.id, { status: "pending" });
+      await storage.createNotification({
+        userId: billing.userId,
+        title: "Payment Rejected",
+        message: `Your payment for "${billing.title}" was not verified.${reason ? ` Reason: ${reason}` : ""} Please resubmit with valid payment proof.`,
+        type: "warning",
+        relatedId: billing.id,
+      });
+      res.json(updated);
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Internal server error" });
     }

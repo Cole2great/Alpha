@@ -1666,7 +1666,8 @@ function BillingTab() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [sending, setSending] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectTarget, setRejectTarget] = useState<number | null>(null);
 
   const sendBillingMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -1677,6 +1678,31 @@ function BillingTab() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/billing"] });
       toast({ title: "Billing sent", description: "Invoice sent to user's notifications." });
       setSelectedUserId(""); setTitle(""); setDescription(""); setAmount("");
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/admin/billing/${id}/approve`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/billing"] });
+      toast({ title: "Payment approved", description: "User has been notified." });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
+      const res = await apiRequest("POST", `/api/admin/billing/${id}/reject`, { reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/billing"] });
+      toast({ title: "Payment rejected", description: "User has been notified to resubmit." });
+      setRejectTarget(null); setRejectReason("");
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -1776,7 +1802,14 @@ function BillingTab() {
       {/* Billing History */}
       <Card className="border-border/50 bg-card/50">
         <CardHeader>
-          <CardTitle className="text-lg">Billing History ({(billings as any[]).length})</CardTitle>
+          <CardTitle className="text-lg flex items-center justify-between">
+            <span>Billing History ({(billings as any[]).length})</span>
+            {(billings as any[]).filter((b: any) => b.status === "under_review").length > 0 && (
+              <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/30 animate-pulse" variant="outline">
+                {(billings as any[]).filter((b: any) => b.status === "under_review").length} Awaiting Review
+              </Badge>
+            )}
+          </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
@@ -1796,40 +1829,113 @@ function BillingTab() {
                     <TableHead>Amount</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Sent</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(billings as any[]).map((b: any) => (
-                    <TableRow key={b.id} data-testid={`row-billing-${b.id}`}>
-                      <TableCell className="font-medium text-sm">
-                        {b.user ? `${b.user.firstName} ${b.user.lastName}` : b.userId}
-                        {b.user && <div className="text-xs text-muted-foreground">{b.user.email}</div>}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium text-sm">{b.title}</div>
-                        {b.description && (
-                          <div className="text-xs text-muted-foreground line-clamp-1">{b.description}</div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono font-bold text-sm">
-                        ${parseFloat(b.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={b.status === "paid"
-                            ? "border-success/30 text-success bg-success/10 text-[10px] uppercase"
-                            : "border-warning/30 text-warning bg-warning/10 text-[10px] uppercase"
-                          }
-                        >
-                          {b.status === "paid" ? <CheckCircle2 className="w-3 h-3 mr-1" /> : <Clock className="w-3 h-3 mr-1" />}
-                          {b.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {new Date(b.createdAt).toLocaleDateString()}
-                      </TableCell>
-                    </TableRow>
+                    <>
+                      <TableRow key={b.id} data-testid={`row-billing-${b.id}`} className={b.status === "under_review" ? "bg-blue-500/5" : ""}>
+                        <TableCell className="font-medium text-sm">
+                          {b.user ? `${b.user.firstName} ${b.user.lastName}` : b.userId}
+                          {b.user && <div className="text-xs text-muted-foreground">{b.user.email}</div>}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium text-sm">{b.title}</div>
+                          {b.description && (
+                            <div className="text-xs text-muted-foreground line-clamp-1">
+                              {b.description.split("[Payment Submitted]")[0].trim()}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="font-mono font-bold text-sm">
+                          ${parseFloat(b.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={
+                              b.status === "paid"
+                                ? "border-success/30 text-success bg-success/10 text-[10px] uppercase"
+                                : b.status === "under_review"
+                                ? "border-blue-500/30 text-blue-400 bg-blue-500/10 text-[10px] uppercase"
+                                : "border-warning/30 text-warning bg-warning/10 text-[10px] uppercase"
+                            }
+                          >
+                            {b.status === "paid" && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                            {b.status === "under_review" && <Clock className="w-3 h-3 mr-1" />}
+                            {b.status === "pending" && <Clock className="w-3 h-3 mr-1" />}
+                            {b.status === "under_review" ? "Under Review" : b.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {new Date(b.createdAt).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          {b.status === "under_review" && (
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                className="h-7 px-2.5 text-xs bg-success hover:bg-success/90 text-white"
+                                onClick={() => approveMutation.mutate(b.id)}
+                                disabled={approveMutation.isPending}
+                                data-testid={`btn-approve-billing-${b.id}`}
+                              >
+                                {approveMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3 mr-1" />}
+                                Approve
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2.5 text-xs border-destructive/50 text-destructive hover:bg-destructive/10"
+                                onClick={() => setRejectTarget(rejectTarget === b.id ? null : b.id)}
+                                data-testid={`btn-reject-billing-${b.id}`}
+                              >
+                                Reject
+                              </Button>
+                            </div>
+                          )}
+                          {b.status === "paid" && (
+                            <span className="text-xs text-muted-foreground">
+                              {b.paidAt ? new Date(b.paidAt).toLocaleDateString() : "—"}
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                      {rejectTarget === b.id && (
+                        <TableRow key={`${b.id}-reject`} className="bg-destructive/5">
+                          <TableCell colSpan={6} className="py-3 px-4">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                                placeholder="Reason for rejection (optional)..."
+                                className="flex-1 h-8 text-sm"
+                                data-testid="input-reject-reason"
+                              />
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="h-8 px-3 text-xs"
+                                onClick={() => rejectMutation.mutate({ id: b.id, reason: rejectReason })}
+                                disabled={rejectMutation.isPending}
+                                data-testid="btn-confirm-reject"
+                              >
+                                {rejectMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Confirm Reject"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 px-2 text-xs"
+                                onClick={() => { setRejectTarget(null); setRejectReason(""); }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </>
                   ))}
                 </TableBody>
               </Table>
