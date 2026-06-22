@@ -11,7 +11,7 @@ export function PublicHeader() {
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50">
       <div className="container mx-auto px-4 h-20 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
-          <img src="/logo.png" alt="Alpha Markets" className="h-[81px] md:h-[88px] w-auto" />
+          <img src="/logo.png" alt="Alpha Markets" className="h-[57px] md:h-[62px] w-auto" />
         </Link>
 
         <nav className="hidden lg:flex items-center gap-8">

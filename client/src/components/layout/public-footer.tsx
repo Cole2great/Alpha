@@ -8,7 +8,7 @@ export function PublicFooter() {
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 mb-12">
           <div className="col-span-2 lg:col-span-2">
             <Link href="/" className="flex items-center gap-2 mb-4">
-              <img src="/logo.png" alt="Alpha Markets" className="h-[3.6rem] w-auto" />
+              <img src="/logo.png" alt="Alpha Markets" className="h-[2.5rem] w-auto" />
             </Link>
             <p className="text-muted-foreground text-sm max-w-sm mb-6">
               Alpha Markets is a leading global CFD broker offering reliable access to the world's most popular financial markets.
