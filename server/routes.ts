@@ -943,7 +943,7 @@ export async function registerRoutes(
       await storage.createNotification({
         userId: req.user.id,
         title: "Deposit Request",
-        message: `Deposit of $${amount} via ${method || "crypto"} submitted for approval`,
+        message: `Deposit of $${amount} via ${method || "crypto"} is currently pending`,
         type: "finance",
       });
 
@@ -979,7 +979,7 @@ export async function registerRoutes(
       await storage.createNotification({
         userId: req.user.id,
         title: "Withdrawal Request",
-        message: `Withdrawal of $${amount} via ${method || "crypto"} submitted for approval`,
+        message: `Withdrawal of $${amount} via ${method || "crypto"} is currently pending`,
         type: "finance",
       });
 
