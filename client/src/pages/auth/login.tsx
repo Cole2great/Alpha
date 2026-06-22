@@ -41,7 +41,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
           <Link href="/" className="inline-block mb-4">
-            <img src="/logo.png" alt="AlphaTradeFX" className="h-[5.4rem] w-auto mx-auto" />
+            <img src="/logo.png" alt="Alpha Markets" className="h-[5.4rem] w-auto mx-auto" />
           </Link>
           <h2 className="text-3xl font-bold tracking-tight">Welcome back</h2>
           <p className="text-muted-foreground mt-2">Enter your credentials to access your account</p>

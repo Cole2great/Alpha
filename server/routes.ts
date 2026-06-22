@@ -314,7 +314,7 @@ export async function registerRoutes(
 
       await storage.createNotification({
         userId: user.id,
-        title: "Welcome to AlphaTradeFX",
+        title: "Welcome to Alpha Markets",
         message: "Your account has been created successfully. Start trading now!",
         type: "info",
       });

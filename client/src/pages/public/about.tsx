@@ -38,7 +38,7 @@ const values = [
 ];
 
 const milestones = [
-  { year: "2020", title: "Founded", description: "AlphaTradeFX launches with a small team of traders, engineers, and quants." },
+  { year: "2020", title: "Founded", description: "Alpha Markets launches with a small team of traders, engineers, and quants." },
   { year: "2021", title: "100K Users", description: "Surpassed 100,000 active accounts across 40 countries within our first year." },
   { year: "2022", title: "Copy Trading Launch", description: "Released our flagship social trading network connecting traders worldwide." },
   { year: "2023", title: "AI Bots Beta", description: "Introduced proprietary AI trading algorithms with verified performance data." },
@@ -80,7 +80,7 @@ export default function AboutPage() {
               Building the future of <span className="text-gradient-blue">retail trading</span>
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-              AlphaTradeFX is a global multi-asset broker built by traders, for traders. We combine
+              Alpha Markets is a global multi-asset broker built by traders, for traders. We combine
               institutional-grade infrastructure with intuitive design to give every client a real
               edge in the markets.
             </p>
@@ -143,7 +143,7 @@ export default function AboutPage() {
             </h2>
             <p className="text-lg text-muted-foreground leading-relaxed">
               For too long, professional trading tools were reserved for hedge funds and institutions.
-              AlphaTradeFX changes that. Our mission is to give every trader — no matter their account
+              Alpha Markets changes that. Our mission is to give every trader — no matter their account
               size — the same execution speed, deep liquidity, and analytical horsepower the pros use.
             </p>
             <p className="text-lg text-muted-foreground leading-relaxed">
@@ -265,7 +265,7 @@ export default function AboutPage() {
                 Licensed and regulated worldwide
               </h2>
               <p className="text-lg text-muted-foreground leading-relaxed">
-                Your security is non-negotiable. AlphaTradeFX operates under strict oversight from
+                Your security is non-negotiable. Alpha Markets operates under strict oversight from
                 multiple top-tier financial regulators across the globe. Client funds are held in
                 segregated accounts at tier-1 banks, and we maintain full operational and financial
                 audits year-round.

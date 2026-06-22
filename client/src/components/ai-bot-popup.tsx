@@ -63,7 +63,7 @@ export function AiBotPopup() {
                 Let AI Trade For You — 24/7
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground">
-                Activate an AlphaTradeFX AI Trading Bot and earn passively while
+                Activate an Alpha Markets AI Trading Bot and earn passively while
                 our algorithms hunt the markets for opportunities around the clock.
               </DialogDescription>
             </DialogHeader>

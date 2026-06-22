@@ -20,7 +20,7 @@ export default function ReferralPage() {
     ? generateReferralCode(user.id, user.firstName)
     : "ALPHA-XXXX-XXXXX";
 
-  const referralLink = `https://alphatradefx.com/signup?ref=${referralCode}`;
+  const referralLink = `https://alphamarkets.com/signup?ref=${referralCode}`;
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -31,7 +31,7 @@ export default function ReferralPage() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "Join AlphaTradeFX",
+          title: "Join Alpha Markets",
           text: "Use my referral link to sign up and start trading!",
           url: referralLink,
         });

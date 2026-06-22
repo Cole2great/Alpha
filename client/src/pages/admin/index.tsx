@@ -2143,7 +2143,7 @@ export default function AdminPanel() {
               <Shield className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-display font-bold">AlphaTradeFX Admin</h1>
+              <h1 className="text-xl font-display font-bold">Alpha Markets Admin</h1>
               <p className="text-xs text-muted-foreground">Management Dashboard</p>
             </div>
           </div>

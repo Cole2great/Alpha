@@ -183,7 +183,7 @@ export default function Support() {
             <CardContent className="space-y-4">
               <div className="flex items-center gap-3 text-sm">
                 <Mail className="w-4 h-4 text-primary" />
-                <span className="text-muted-foreground">support@alphatradefx.com</span>
+                <span className="text-muted-foreground">support@alphamarkets.com</span>
               </div>
               <div className="flex items-center gap-3 text-sm">
                 <Phone className="w-4 h-4 text-primary" />

@@ -64,12 +64,12 @@
   --popover: 222 47% 7%;
   --popover-foreground: 210 40% 98%;
 
-  /* Primary Blue: #1F7AE0 -> 212 76% 50% */
-  --primary: 212 76% 50%;
+  /* Primary Blue: #1e56de -> 222 76% 49% */
+  --primary: 222 76% 49%;
   --primary-foreground: 210 40% 98%;
 
   /* Deep Blue for Secondary/Muted components */
-  --secondary: 212 80% 42%; /* #1565C0 */
+  --secondary: 222 80% 40%;
   --secondary-foreground: 210 40% 98%;
 
   --muted: 222 47% 12%;
@@ -87,9 +87,9 @@
 
   --border: 222 47% 15%;
   --input: 222 47% 15%;
-  --ring: 212 76% 50%;
+  --ring: 222 76% 49%;
 
-  --chart-1: 212 76% 50%;
+  --chart-1: 222 76% 49%;
   --chart-2: 169 71% 45%;
   --chart-3: 172 68% 53%; /* #38D9C6 Aqua */
   --chart-4: 172 73% 71%; /* #7FEBDD Soft Mint */
@@ -106,10 +106,10 @@
   --popover: 0 0% 100%;
   --popover-foreground: 222 47% 11%;
 
-  --primary: 212 76% 50%;
+  --primary: 222 76% 49%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 212 80% 42%;
+  --secondary: 222 80% 40%;
   --secondary-foreground: 0 0% 100%;
 
   --muted: 210 40% 96.1%;

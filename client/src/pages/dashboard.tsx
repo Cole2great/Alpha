@@ -57,7 +57,7 @@ export default function Dashboard() {
         const timer = setTimeout(() => {
           toast({
             title: `Welcome back, ${user.firstName}`,
-            description: "Successfully logged in to AlphaTradeFX.",
+            description: "Successfully logged in to Alpha Markets.",
             duration: 3000,
           });
           sessionStorage.setItem(shownKey, "true");

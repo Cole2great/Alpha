@@ -225,7 +225,7 @@ export default function Account() {
         Sign Out
       </Button>
 
-      <p className="text-center text-xs text-muted-foreground">AlphaTradeFX · v1.0</p>
+      <p className="text-center text-xs text-muted-foreground">Alpha Markets · v1.0</p>
     </div>
   );
 }

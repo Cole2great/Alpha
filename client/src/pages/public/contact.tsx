@@ -31,7 +31,7 @@ const faqs = [
     a: "Withdrawal requests are typically processed within 24 hours on business days. Crypto withdrawals are usually instant; bank transfers may take 1-3 business days.",
   },
   {
-    q: "Is my money safe with AlphaTradeFX?",
+    q: "Is my money safe with Alpha Markets?",
     a: "Yes. Client funds are held in segregated accounts at tier-1 banks, fully separated from company funds. We are regulated by multiple financial authorities.",
   },
   {
@@ -104,10 +104,10 @@ export default function ContactPage() {
               {
                 icon: Mail,
                 title: "Email Support",
-                detail: "support@alphatradefx.com",
+                detail: "support@alphamarkets.com",
                 sub: "Reply within 24 hours",
                 cta: "Send Email",
-                href: "mailto:support@alphatradefx.com",
+                href: "mailto:support@alphamarkets.com",
                 color: "bg-blue-500/10 text-blue-500",
               },
               {
@@ -122,10 +122,10 @@ export default function ContactPage() {
               {
                 icon: ShieldCheck,
                 title: "Compliance",
-                detail: "compliance@alphatradefx.com",
+                detail: "compliance@alphamarkets.com",
                 sub: "KYC & regulatory queries",
                 cta: "Contact",
-                href: "mailto:compliance@alphatradefx.com",
+                href: "mailto:compliance@alphamarkets.com",
                 color: "bg-amber-500/10 text-amber-500",
               },
             ].map((c, i) => (

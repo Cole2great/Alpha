@@ -44,7 +44,7 @@ import bcrypt from "bcryptjs";
     const [adminUser] = await db
       .insert(users)
       .values({
-        email: "admin@alphatradefx.com",
+        email: "admin@alphamarkets.com",
         password: adminPassword,
         firstName: "Admin",
         lastName: "User",
@@ -57,7 +57,7 @@ import bcrypt from "bcryptjs";
     const [demoUser] = await db
       .insert(users)
       .values({
-        email: "demo@alphatradefx.com",
+        email: "demo@alphamarkets.com",
         password: demoPassword,
         firstName: "Alex",
         lastName: "Trader",
@@ -217,7 +217,7 @@ import bcrypt from "bcryptjs";
       .values([
         {
           userId: demoUser.id,
-          title: "Welcome to AlphaTradeFX",
+          title: "Welcome to Alpha Markets",
           message: "Your account has been created successfully. Start trading today!",
           type: "system",
         },

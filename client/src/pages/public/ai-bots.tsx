@@ -127,7 +127,7 @@ export default function PublicAiBotsPage() {
             <div className="flex justify-center lg:justify-end">
               <img
                 src={aiBotsHero}
-                alt="AlphaTradeFX AI Trading Bots"
+                alt="Alpha Markets AI Trading Bots"
                 className="w-full max-w-md lg:max-w-full h-auto object-contain drop-shadow-2xl"
               />
             </div>

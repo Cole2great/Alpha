@@ -97,7 +97,7 @@ export default function PublicCopyTradingPage() {
             <div className="flex justify-center lg:justify-end">
               <img
                 src={copyTradingHero}
-                alt="AlphaTradeFX Copy Trading Platform"
+                alt="Alpha Markets Copy Trading Platform"
                 className="w-full max-w-md lg:max-w-full h-auto object-contain drop-shadow-2xl"
               />
             </div>

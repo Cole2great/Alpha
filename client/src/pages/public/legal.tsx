@@ -7,7 +7,7 @@ export default function LegalPage() {
         <section>
           <h2 className="text-2xl font-bold mb-4">Terms & Conditions</h2>
           <div className="prose dark:prose-invert text-muted-foreground">
-            <p>Welcome to AlphaTradeFX. By accessing our services, you agree to these terms.</p>
+            <p>Welcome to Alpha Markets. By accessing our services, you agree to these terms.</p>
             <p>1. Services provided include CFD trading on various assets.</p>
             <p>2. You must be over 18 years of age to use our services.</p>
             <p>...</p>

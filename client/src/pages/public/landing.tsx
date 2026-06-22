@@ -73,7 +73,7 @@ export default function LandingPage() {
               <div className="relative rounded-2xl overflow-hidden border border-border/50 shadow-2xl">
                 <img
                   src={platformImg1}
-                  alt="AlphaTradeFX trading platform"
+                  alt="Alpha Markets trading platform"
                   className="w-full h-auto object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-background/40 to-transparent" />
@@ -159,7 +159,7 @@ export default function LandingPage() {
             <div className="rounded-2xl overflow-hidden border border-border/50 shadow-2xl">
               <img
                 src={platformImg2}
-                alt="AlphaTradeFX dashboard view"
+                alt="Alpha Markets dashboard view"
                 className="w-full h-auto object-cover"
               />
             </div>
@@ -426,7 +426,7 @@ export default function LandingPage() {
       <section className="py-20">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl font-bold mb-4">Why Choose AlphaTradeFX?</h2>
+            <h2 className="text-3xl font-bold mb-4">Why Choose Alpha Markets?</h2>
             <p className="text-muted-foreground">We provide the best trading conditions for both beginners and professional traders.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-8">
