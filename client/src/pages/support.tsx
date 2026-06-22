@@ -48,7 +48,7 @@ export default function Support() {
   }, [messages]);
 
   const createTicketMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/support/tickets"),
+    mutationFn: () => apiRequest("POST", "/api/support/tickets", { subject: "Support Request" }),
     onSuccess: async (res) => {
       const ticket = await res.json();
       setSelectedTicketId(ticket.id);
