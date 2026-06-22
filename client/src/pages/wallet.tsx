@@ -118,7 +118,7 @@ export default function WalletPage() {
       walletAddress: selectedCrypto?.address || null,
     }),
     onSuccess: () => {
-      toast({ title: "Deposit Submitted", description: "Your deposit is pending admin approval." });
+      toast({ title: "Deposit Submitted", description: "We've received your deposit and it's being reviewed. You'll be notified once it's confirmed." });
       setDepositAmount("");
       setDepositTxHash("");
       setDepositProofUrl(null);
@@ -141,7 +141,7 @@ export default function WalletPage() {
       walletAddress: withdrawWalletAddress || null,
     }),
     onSuccess: () => {
-      toast({ title: "Withdrawal Submitted", description: "Your withdrawal is pending admin approval." });
+      toast({ title: "Withdrawal Submitted", description: "Your withdrawal request has been received and is being processed. You'll be notified shortly." });
       setSelectedWithdrawMethod(null);
       setSelectedWithdrawCrypto(null);
       setWithdrawAmount("");

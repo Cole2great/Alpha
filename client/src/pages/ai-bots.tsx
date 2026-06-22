@@ -10,12 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog, DialogContent, DialogDescription,
-  DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer, DrawerContent, DrawerHeader, DrawerTitle,
+} from "@/components/ui/drawer";
 import {
   Bot, TrendingUp, ChevronRight, Activity, Pause,
-  PlusCircle, History, Zap, Cpu, Scale, Grid2X2,
+  PlusCircle, History, Zap, Cpu, Scale, Grid2X2, Loader2,
 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -30,7 +29,7 @@ const BOT_ICON: Record<string, React.ReactNode> = {
 export default function AIBots() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedBotId, setSelectedBotId] = useState<number | null>(null);
   const [selectedBotName, setSelectedBotName] = useState("");
   const [amount, setAmount] = useState("");
@@ -47,7 +46,7 @@ export default function AIBots() {
       toast({ title: "Bot Activated", description: "AI bot is now trading for you." });
       queryClient.invalidateQueries({ queryKey: ["/api/ai-bots/subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
-      setDialogOpen(false);
+      setDrawerOpen(false);
       setAmount("");
     },
     onError: (err: any) => {
@@ -67,11 +66,11 @@ export default function AIBots() {
     },
   });
 
-  const openActivateDialog = (botId: number, botName: string) => {
+  const openDrawer = (botId: number, botName: string) => {
     setSelectedBotId(botId);
     setSelectedBotName(botName);
     setAmount("");
-    setDialogOpen(true);
+    setDrawerOpen(true);
   };
 
   const handleActivate = () => {
@@ -174,7 +173,7 @@ export default function AIBots() {
                       <Button
                         className="flex-1 bg-success hover:bg-success/90 text-white font-bold h-11"
                         size="sm"
-                        onClick={() => openActivateDialog(bot?.id || sub.botId, bot?.name || "Bot")}
+                        onClick={() => openDrawer(bot?.id || sub.botId, bot?.name || "Bot")}
                         data-testid={`button-topup-bot-${sub.id}`}
                       >
                         <PlusCircle className="w-4 h-4 mr-2" /> Top Up
@@ -273,7 +272,7 @@ export default function AIBots() {
                       <div className="flex gap-2">
                         <Button
                           className="flex-1 bg-primary hover:bg-primary/90 text-white transition-all h-12 font-bold shadow-lg shadow-primary/20"
-                          onClick={() => openActivateDialog(bot.id, bot.name)}
+                          onClick={() => openDrawer(bot.id, bot.name)}
                           disabled={subscribeMutation.isPending}
                           data-testid={`button-activate-bot-${bot.id}`}
                         >
@@ -294,19 +293,19 @@ export default function AIBots() {
         </div>
       </section>
 
-      {/* Activate Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Activate {selectedBotName}</DialogTitle>
-            <DialogDescription>
-              Allocate funds from your AI Bot balance to start this algorithm.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+      {/* Activate Drawer — Apple-style bottom sheet */}
+      <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Activate {selectedBotName}</DrawerTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              Allocate funds from your AI Bot balance to start this algorithm trading for you.
+            </p>
+          </DrawerHeader>
+          <div className="px-4 pb-8 space-y-5">
             {botBalance && (
-              <div className="text-sm text-muted-foreground bg-muted/40 rounded-lg p-3">
-                Available bot balance:{" "}
+              <div className="flex items-center justify-between bg-muted/40 rounded-2xl p-4">
+                <span className="text-sm text-muted-foreground">Available balance</span>
                 <span className="font-bold text-foreground">
                   ${parseFloat(botBalance.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
@@ -320,17 +319,24 @@ export default function AIBots() {
                 min="10"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
+                className="h-12 text-base rounded-2xl"
+                data-testid="input-bot-amount"
               />
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleActivate} disabled={subscribeMutation.isPending}>
-              {subscribeMutation.isPending ? "Activating..." : "Activate Bot"}
+            <Button
+              className="w-full h-12 rounded-2xl font-semibold text-base"
+              onClick={handleActivate}
+              disabled={subscribeMutation.isPending || !amount}
+              data-testid="button-confirm-activate"
+            >
+              {subscribeMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Activating...</> : "Activate Bot"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <Button variant="outline" className="w-full h-12 rounded-2xl font-semibold" onClick={() => setDrawerOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

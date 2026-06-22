@@ -10,12 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog, DialogContent, DialogDescription,
-  DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer, DrawerContent, DrawerHeader, DrawerTitle,
+} from "@/components/ui/drawer";
 import {
   Copy, Users, TrendingUp, ChevronRight, Play, Pause,
-  PlusCircle, History, ShieldCheck,
+  PlusCircle, History, ShieldCheck, Loader2,
 } from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer } from "recharts";
 import { Link } from "wouter";
@@ -28,7 +27,7 @@ const generateChartData = (trend: number) =>
 export default function CopyTrading() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTraderId, setSelectedTraderId] = useState<number | null>(null);
   const [selectedTraderName, setSelectedTraderName] = useState("");
   const [amount, setAmount] = useState("");
@@ -45,7 +44,7 @@ export default function CopyTrading() {
       toast({ title: "Subscribed", description: "You are now copying this trader." });
       queryClient.invalidateQueries({ queryKey: ["/api/copy-trading/subscriptions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user/balances"] });
-      setDialogOpen(false);
+      setDrawerOpen(false);
       setAmount("");
     },
     onError: (err: any) => {
@@ -65,11 +64,11 @@ export default function CopyTrading() {
     },
   });
 
-  const openDialog = (traderId: number, traderName: string) => {
+  const openDrawer = (traderId: number, traderName: string) => {
     setSelectedTraderId(traderId);
     setSelectedTraderName(traderName);
     setAmount("");
-    setDialogOpen(true);
+    setDrawerOpen(true);
   };
 
   const handleSubscribe = () => {
@@ -168,7 +167,7 @@ export default function CopyTrading() {
                       <Button
                         className="flex-1 bg-primary text-white font-bold h-11"
                         size="sm"
-                        onClick={() => openDialog(trader?.id || sub.traderId, trader?.name || "Trader")}
+                        onClick={() => openDrawer(trader?.id || sub.traderId, trader?.name || "Trader")}
                         data-testid={`button-increase-copy-${sub.id}`}
                       >
                         <PlusCircle className="w-4 h-4 mr-2" /> Increase
@@ -272,7 +271,7 @@ export default function CopyTrading() {
                       <div className="flex gap-2 w-full">
                         <Button
                           className="flex-1 h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-base rounded-2xl shadow-[0_10px_20px_-5px_rgba(31,122,224,0.4)] transition-all hover:scale-[1.02] active:scale-[0.98]"
-                          onClick={() => openDialog(trader.id, trader.name)}
+                          onClick={() => openDrawer(trader.id, trader.name)}
                           disabled={subscribeMutation.isPending}
                           data-testid={`button-start-copying-${trader.id}`}
                         >
@@ -293,19 +292,19 @@ export default function CopyTrading() {
         </div>
       </section>
 
-      {/* Subscribe Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Copy {selectedTraderName}</DialogTitle>
-            <DialogDescription>
+      {/* Subscribe Drawer — Apple-style bottom sheet */}
+      <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Copy {selectedTraderName}</DrawerTitle>
+            <p className="text-sm text-muted-foreground mt-1">
               Allocate funds from your copy trading balance to mirror this trader's positions.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+            </p>
+          </DrawerHeader>
+          <div className="px-4 pb-8 space-y-5">
             {copyBalance && (
-              <div className="text-sm text-muted-foreground bg-muted/40 rounded-lg p-3">
-                Available copy balance:{" "}
+              <div className="flex items-center justify-between bg-muted/40 rounded-2xl p-4">
+                <span className="text-sm text-muted-foreground">Available balance</span>
                 <span className="font-bold text-foreground">
                   ${parseFloat(copyBalance.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
@@ -319,17 +318,24 @@ export default function CopyTrading() {
                 min="10"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
+                className="h-12 text-base rounded-2xl"
+                data-testid="input-copy-amount"
               />
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleSubscribe} disabled={subscribeMutation.isPending}>
-              {subscribeMutation.isPending ? "Processing..." : "Start Copying"}
+            <Button
+              className="w-full h-12 rounded-2xl font-semibold text-base"
+              onClick={handleSubscribe}
+              disabled={subscribeMutation.isPending || !amount}
+              data-testid="button-confirm-copy"
+            >
+              {subscribeMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</> : "Start Copying"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <Button variant="outline" className="w-full h-12 rounded-2xl font-semibold" onClick={() => setDrawerOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

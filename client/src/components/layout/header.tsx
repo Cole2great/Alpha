@@ -1,16 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Bell, User, LogOut, Settings, Sun, Moon, MessageSquare, ShieldCheck, History, Share2, BarChart2 } from "lucide-react";
+import { Bell, Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "next-themes";
 import { useQuery } from "@tanstack/react-query";
@@ -88,39 +80,13 @@ export function Header() {
             </Button>
           </Link>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-10 w-10 rounded-full border border-border/50">
-                <Avatar className="h-full w-full">
-                  <AvatarImage src="" alt={displayName} />
-                  <AvatarFallback>{initials}</AvatarFallback>
-                </Avatar>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56" align="end" forceMount>
-              <DropdownMenuLabel className="font-normal">
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{displayName}</p>
-                  <p className="text-xs leading-none text-muted-foreground">
-                    {user?.kycStatus === "approved" ? "Verified Account" : "Unverified"}
-                  </p>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <Link href="/platform/account"><DropdownMenuItem><User className="mr-2 h-4 w-4" /><span>Profile</span></DropdownMenuItem></Link>
-              <Link href="/platform/referral"><DropdownMenuItem><Share2 className="mr-2 h-4 w-4" /><span>Referral Program</span></DropdownMenuItem></Link>
-              <Link href="/platform/settings"><DropdownMenuItem><Settings className="mr-2 h-4 w-4" /><span>Settings</span></DropdownMenuItem></Link>
-              <Link href="/platform/transaction-history"><DropdownMenuItem><History className="mr-2 h-4 w-4" /><span>Transaction History</span></DropdownMenuItem></Link>
-              <Link href="/platform/trading-history"><DropdownMenuItem><BarChart2 className="mr-2 h-4 w-4" /><span>Trading History</span></DropdownMenuItem></Link>
-              <Link href="/platform/support"><DropdownMenuItem><MessageSquare className="mr-2 h-4 w-4" /><span>Support Chat</span></DropdownMenuItem></Link>
-              <Link href="/platform/kyc"><DropdownMenuItem><ShieldCheck className="mr-2 h-4 w-4" /><span>KYC Status</span></DropdownMenuItem></Link>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => logout()}>
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>Log out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Link href="/platform/account">
+            <Button variant="ghost" className="relative h-10 w-10 rounded-full border border-border/50" data-testid="btn-profile">
+              <Avatar className="h-full w-full">
+                <AvatarFallback className="text-xs font-bold">{initials}</AvatarFallback>
+              </Avatar>
+            </Button>
+          </Link>
         </div>
       </div>
     </header>

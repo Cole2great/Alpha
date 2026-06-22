@@ -10,13 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer, DrawerContent, DrawerHeader, DrawerTitle,
+} from "@/components/ui/drawer";
 import {
   ArrowLeft, Bot, Zap, TrendingUp, Activity, BarChart3,
   Binary, Star, PlusCircle, Pause, AlertCircle,
@@ -427,23 +422,21 @@ export default function BotDetail() {
         </div>
       </div>
 
-      {/* Allocate Dialog */}
-      <Dialog open={allocateOpen} onOpenChange={setAllocateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {activeSub ? "Top Up Bot Allocation" : `Activate ${bot.name}`}
-            </DialogTitle>
-            <DialogDescription>
+      {/* Allocate Drawer — Apple-style bottom sheet */}
+      <Drawer open={allocateOpen} onOpenChange={setAllocateOpen}>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>{activeSub ? "Top Up Bot Allocation" : `Activate ${bot.name}`}</DrawerTitle>
+            <p className="text-sm text-muted-foreground mt-1">
               {activeSub
                 ? "Add more funds to your running bot from your bot balance."
                 : "Allocate funds from your AI bot balance to activate this algorithm."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+            </p>
+          </DrawerHeader>
+          <div className="px-4 pb-8 space-y-5">
             {botBalance && (
-              <div className="text-sm text-muted-foreground bg-muted/40 rounded-lg p-3">
-                Available bot balance:{" "}
+              <div className="flex items-center justify-between bg-muted/40 rounded-2xl p-4">
+                <span className="text-sm text-muted-foreground">Available balance</span>
                 <span className="font-bold text-foreground">
                   ${parseFloat(botBalance.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
@@ -457,17 +450,24 @@ export default function BotDetail() {
                 min="10"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
+                className="h-12 text-base rounded-2xl"
+                data-testid="input-bot-amount"
               />
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAllocateOpen(false)}>Cancel</Button>
-            <Button onClick={handleSubscribe} disabled={subscribeMutation.isPending}>
-              {subscribeMutation.isPending ? "Activating..." : activeSub ? "Add Funds" : "Activate Bot"}
+            <Button
+              className="w-full h-12 rounded-2xl font-semibold text-base"
+              onClick={handleSubscribe}
+              disabled={subscribeMutation.isPending || !amount}
+              data-testid="button-confirm-bot"
+            >
+              {subscribeMutation.isPending ? "Processing..." : activeSub ? "Add Funds" : "Activate Bot"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <Button variant="outline" className="w-full h-12 rounded-2xl font-semibold" onClick={() => setAllocateOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
